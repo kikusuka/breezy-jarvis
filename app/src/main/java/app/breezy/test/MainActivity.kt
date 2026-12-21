@@ -6,7 +6,6 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.AlarmClock
-import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.telecom.TelecomManager
 import android.content.Intent
@@ -19,6 +18,7 @@ import android.provider.Settings
 import android.widget.Button
 import android.view.Gravity
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -32,7 +32,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var toggle: Button
     private var wakeOn = true
-    private var recognizing = false
+    private lateinit var bar: ListenBar
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,6 +67,11 @@ class MainActivity : Activity() {
                 showState()
             }
         }
+        bar = ListenBar(this, onHeard = { handle(it) }, onClosed = {
+            // Wait for any spoken reply before the mic opens again
+            pulse.removeCallbacks(resume)
+            pulse.postDelayed(resume, 2500)
+        })
         val input = EditText(this).apply { hint = "Tell Breezy..." }
         val send = Button(this).apply {
             text = "Send"
@@ -91,6 +96,7 @@ class MainActivity : Activity() {
             addView(mic, LinearLayout.LayoutParams(-1, -2))
             addView(toggle, LinearLayout.LayoutParams(-1, -2))
         })
+        addContentView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
     }
 
     private fun handle(said: String) {
@@ -104,7 +110,7 @@ class MainActivity : Activity() {
         checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     private fun resumeWake() {
-        if (!wakeOn || recognizing) return
+        if (!wakeOn || bar.isOpen) return
         if (hasMic()) wake.start()
         else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 3)
     }
@@ -124,6 +130,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        bar.close()
         pulse.removeCallbacks(resume)
         wake.stop()
         pulse.active = false
@@ -139,30 +146,18 @@ class MainActivity : Activity() {
     }
 
     private fun listen() {
-        if (recognizing) return
+        if (bar.isOpen) return
+        if (!hasMic()) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 3)
+            return
+        }
         voice?.stop()
         pulse.removeCallbacks(resume)
         wake.stop()
-        val ask = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(
-            RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
-        )
-        try {
-            recognizing = true
-            startActivityForResult(ask, 1)
-        } catch (e: Exception) {
-            recognizing = false
-            resumeWake()
-            log.append("\nBreezy: I can't find speech recognition on this phone.\n")
-        }
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 1) recognizing = false
-        if (requestCode == 1 && resultCode == RESULT_OK) {
-            data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { handle(it) }
-        }
+        val launchable = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val names = packageManager.queryIntentActivities(launchable, 0)
+            .map { it.loadLabel(packageManager).toString() }
+        bar.open(ArrayList(listOf("Breezy", "torch", "DND") + names))
     }
 
     override fun onDestroy() {
