@@ -19,9 +19,15 @@ private fun has(text: String, pattern: String) = Regex("\\b($pattern)\\b").conta
 private fun percentIn(text: String) =
     Regex("\\d+").find(text)?.value?.toIntOrNull()?.takeIf { it in 0..100 }
 
+// The speech service often mishears the name, so accept the spellings seen in testing
+private val wake = Regex("^(?:(?:hey|hi|hello|ok|okay) (?:breezy|breezie|breeze|bc|b c|rishi)|breezy)\\b[, ]*")
+private val polite = Regex("^(?:(?:can|could|would|will) you |please )+")
+
 fun parse(input: String): Command {
-    val t = input.lowercase().replace('’', '\'')
+    val heard = input.lowercase().replace('’', '\'')
         .replace("a.m.", "am").replace("p.m.", "pm").trim().trimEnd('.', '!', '?')
+    val t = heard.replaceFirst(wake, "").replaceFirst(polite, "").removeSuffix(" please")
+    if (t.isEmpty() && heard.isNotEmpty()) return Command.Ask("Yes, I'm listening.")
     // Never act on a negated sentence
     if (has(t, "don't|dont|do not turn|never|do not (cut|end|hang|open|set)")) return Command.Unknown
 
@@ -66,7 +72,9 @@ fun parse(input: String): Command {
     if (has(t, "too loud")) return Command.VolumeStep(false)
     if (has(t, "too quiet|too low|can't hear")) return Command.VolumeStep(true)
     if (has(t, "mute")) return Command.Volume(0)
-    if (has(t, "volume")) {
+    if (has(t, "volume|voice|sound")) {
+        if (has(t, "full|max|maximum")) return Command.Volume(100)
+        if (has(t, "half")) return Command.Volume(50)
         percentIn(t)?.let { return Command.Volume(it) }
         if (has(t, "up|increase|raise")) return Command.VolumeStep(true)
         if (has(t, "down|decrease|lower|reduce")) return Command.VolumeStep(false)
