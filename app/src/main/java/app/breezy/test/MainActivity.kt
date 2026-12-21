@@ -17,6 +17,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Button
+import android.view.Gravity
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -26,6 +27,12 @@ import kotlin.math.roundToInt
 class MainActivity : Activity() {
     private lateinit var log: TextView
     private var voice: TextToSpeech? = null
+    private lateinit var wake: WakeListener
+    private lateinit var pulse: PulseView
+    private lateinit var status: TextView
+    private lateinit var toggle: Button
+    private var wakeOn = true
+    private var recognizing = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,6 +44,28 @@ class MainActivity : Activity() {
         val mic = Button(this).apply {
             text = "Speak"
             setOnClickListener { listen() }
+        }
+        log.setTextColor(0xFFE6EDF3.toInt())
+        wake = WakeListener(assets,
+            onWake = { runOnUiThread { listen() } },
+            onError = { why -> runOnUiThread {
+                wake.stop()
+                wakeOn = false
+                showState()
+                log.append("\nWake word stopped: $why\n")
+            } })
+        pulse = PulseView(this).apply { setOnClickListener { listen() } }
+        status = TextView(this).apply {
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF8B949E.toInt())
+        }
+        toggle = Button(this).apply {
+            setOnClickListener {
+                wakeOn = !wakeOn
+                if (wakeOn) resumeWake() else wake.stop()
+                showState()
+            }
         }
         val input = EditText(this).apply { hint = "Tell Breezy..." }
         val send = Button(this).apply {
@@ -52,11 +81,15 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this).apply { addView(log) }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xFF0D1117.toInt())
+            addView(pulse, LinearLayout.LayoutParams(-1, 360))
+            addView(status, LinearLayout.LayoutParams(-1, -2))
             setPadding(48, 96, 48, 48)
             addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(input, LinearLayout.LayoutParams(-1, -2))
             addView(send, LinearLayout.LayoutParams(-1, -2))
             addView(mic, LinearLayout.LayoutParams(-1, -2))
+            addView(toggle, LinearLayout.LayoutParams(-1, -2))
         })
     }
 
@@ -67,14 +100,58 @@ class MainActivity : Activity() {
         voice?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "reply")
     }
 
+    private fun hasMic() =
+        checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    private fun resumeWake() {
+        if (!wakeOn || recognizing) return
+        if (hasMic()) wake.start()
+        else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 3)
+    }
+
+    private fun showState() {
+        val active = wakeOn && hasMic()
+        pulse.active = active
+        status.text = if (active) "Say \"Hey Breezy\"" else "Tap Speak to talk"
+        toggle.text = if (wakeOn) "Hey Breezy: on" else "Hey Breezy: off"
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Let spoken replies finish before the mic opens again
+        pulse.postDelayed(resume, 800)
+        showState()
+    }
+
+    override fun onPause() {
+        pulse.removeCallbacks(resume)
+        wake.stop()
+        pulse.active = false
+        super.onPause()
+    }
+
+    private val resume = Runnable { resumeWake(); showState() }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 3 && !hasMic()) wakeOn = false
+        showState()
+    }
+
     private fun listen() {
+        if (recognizing) return
         voice?.stop()
+        pulse.removeCallbacks(resume)
+        wake.stop()
         val ask = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(
             RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
         )
         try {
+            recognizing = true
             startActivityForResult(ask, 1)
         } catch (e: Exception) {
+            recognizing = false
+            resumeWake()
             log.append("\nBreezy: I can't find speech recognition on this phone.\n")
         }
     }
@@ -82,6 +159,7 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 1) recognizing = false
         if (requestCode == 1 && resultCode == RESULT_OK) {
             data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { handle(it) }
         }

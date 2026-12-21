@@ -20,7 +20,7 @@ private fun percentIn(text: String) =
     Regex("\\d+").find(text)?.value?.toIntOrNull()?.takeIf { it in 0..100 }
 
 // The speech service often mishears the name, so accept the spellings seen in testing
-private val wake = Regex("^(?:(?:hey|hi|hello|ok|okay) (?:breezy|breezie|breeze|bc|b c|rishi)|breezy)\\b[, ]*")
+private val wake = Regex("^(?:(?:hey|hi|hello|ok|okay) (?:breezy|breezie|breeze|bc|b c|abc|busy|rishi)|breezy|abc)\\b[, ]*")
 private val polite = Regex("^(?:(?:can|could|would|will) you |please )+")
 
 fun parse(input: String): Command {
@@ -33,7 +33,7 @@ fun parse(input: String): Command {
 
     if (has(t, "(cut|end|disconnect) (the |this )?call|hang up")) return Command.EndCall
 
-    if (has(t, "timer")) {
+    if (has(t, "timer|time for|time of")) {
         val seconds = Regex("(\\d+)\\s*(hour|minute|min|second|sec)").findAll(t).sumOf {
             val unit = it.groupValues[2]
             val size = if (unit == "hour") 3600 else if (unit.startsWith("min")) 60 else 1
@@ -55,14 +55,16 @@ fun parse(input: String): Command {
     }
 
     val on = has(t, "on|enable|start")
-    val off = has(t, "off|disable|stop")
+    val off = has(t, "off|disable|stop|turn of")
     val state: Boolean? = if (on == off) null else on
 
     if (has(t, "torch|flashlight|flash light")) {
+        // The speech service often hears "on the torch" as "open the torch"
+        if (state == null && has(t, "open")) return Command.Torch(true)
         return state?.let { Command.Torch(it) } ?: Command.Unknown
     }
     if (has(t, "too dark")) return Command.Torch(true)
-    if (has(t, "dnd|do not disturb")) {
+    if (has(t, "dnd|dna mode|do not disturb")) {
         return state?.let { Command.Dnd(it) } ?: Command.Unknown
     }
     if (has(t, "brightness")) {

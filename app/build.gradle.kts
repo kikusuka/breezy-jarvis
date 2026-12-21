@@ -10,12 +10,17 @@ android {
         minSdk = 26
         // 34 for this sideloaded test: newer targets change how apps control DND
         targetSdk = 34
-        versionCode = 3
-        versionName = "0.3"
+        ndk { abiFilters += "arm64-v8a" }
+        versionCode = 4
+        versionName = "0.4"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+}
+dependencies {
+    // Downloaded by the build workflow
+    implementation(files("libs/sherpa-onnx.aar"))
 }

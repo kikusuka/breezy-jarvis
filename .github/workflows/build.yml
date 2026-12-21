@@ -17,6 +17,19 @@ jobs:
         with:
           path: ~/.android/debug.keystore
           key: debug-keystore-v1
+      - name: Get the wake word engine and model (Apache 2.0)
+        run: |
+          set -e
+          base=https://github.com/k2-fsa/sherpa-onnx/releases/download
+          name=sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01
+          mkdir -p app/libs app/src/main/assets/kws
+          curl -sSfL -o app/libs/sherpa-onnx.aar $base/v1.12.33/sherpa-onnx-1.12.33.aar
+          curl -sSfL $base/kws-models/$name.tar.bz2 | tar xj
+          part=epoch-12-avg-2-chunk-16-left-64
+          cp $name/encoder-$part.int8.onnx app/src/main/assets/kws/encoder.onnx
+          cp $name/decoder-$part.onnx app/src/main/assets/kws/decoder.onnx
+          cp $name/joiner-$part.int8.onnx app/src/main/assets/kws/joiner.onnx
+          cp $name/tokens.txt app/src/main/assets/kws/tokens.txt
       - run: gradle :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
