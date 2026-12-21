@@ -61,7 +61,8 @@ fun parse(input: String): Command {
     if (has(t, "torch|flashlight|flash light")) {
         // The speech service often hears "on the torch" as "open the torch"
         if (state == null && has(t, "open")) return Command.Torch(true)
-        return state?.let { Command.Torch(it) } ?: Command.Unknown
+        return state?.let { Command.Torch(it) }
+            ?: Command.Ask("Torch on or off? Say it with on or off.")
     }
     if (has(t, "too dark")) return Command.Torch(true)
     if (has(t, "dnd|dna mode|do not disturb")) {

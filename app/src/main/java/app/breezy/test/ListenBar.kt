@@ -16,7 +16,7 @@ import android.widget.TextView
 /** Breezy's own bottom bar, shown instead of the system speech popup. */
 class ListenBar(
     context: Context,
-    private val onHeard: (String) -> Unit,
+    private val onHeard: (String) -> String?,
     private val onClosed: () -> Unit
 ) : LinearLayout(context) {
     private val pulse = PulseView(context)
@@ -26,6 +26,8 @@ class ListenBar(
         setTextColor(0xFFE6EDF3.toInt())
     }
     private var recognizer: SpeechRecognizer? = null
+
+    private val closeLater = Runnable { close() }
 
     val isOpen get() = visibility == View.VISIBLE
 
@@ -48,7 +50,7 @@ class ListenBar(
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             words.text = "No speech recognition on this phone."
             visibility = View.VISIBLE
-            postDelayed({ close() }, 2000)
+            postDelayed(closeLater, 2000)
             return
         }
         visibility = View.VISIBLE
@@ -65,13 +67,18 @@ class ListenBar(
                 }
                 override fun onResults(results: Bundle?) {
                     val said = first(results)
-                    close()
-                    if (said != null) onHeard(said)
+                    pulse.active = false
+                    val reply = said?.let { onHeard(it) }
+                    if (reply == null) close()
+                    else {
+                        words.text = reply
+                        postDelayed(closeLater, 2500)
+                    }
                 }
                 override fun onError(error: Int) {
                     pulse.active = false
                     words.text = "I didn't catch that. (code $error)"
-                    postDelayed({ close() }, 1800)
+                    postDelayed(closeLater, 1800)
                 }
                 override fun onReadyForSpeech(params: Bundle?) {}
                 override fun onBeginningOfSpeech() {}
@@ -89,6 +96,7 @@ class ListenBar(
 
     fun close() {
         if (!isOpen) return
+        removeCallbacks(closeLater)
         recognizer?.destroy()
         recognizer = null
         pulse.active = false

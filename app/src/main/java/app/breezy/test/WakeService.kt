@@ -1,0 +1,154 @@
+package app.breezy.test
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ServiceInfo
+import android.graphics.PixelFormat
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.speech.tts.TextToSpeech
+import android.view.Gravity
+import android.view.WindowManager
+
+/** Listens for "Hey Breezy" while you use other apps, and shows the bar on top. */
+class WakeService : Service() {
+    companion object {
+        var instance: WakeService? = null
+        /** While Breezy's own screen is showing, it does the listening itself. */
+        var appVisible = false
+    }
+
+    private val main = Handler(Looper.getMainLooper())
+    private lateinit var wake: WakeListener
+    private lateinit var bar: ListenBar
+    private lateinit var actions: Actions
+    private var voice: TextToSpeech? = null
+    private var barShown = false
+    private var screenOn = true
+    private val resumeLater = Runnable { resume() }
+
+    private val screen = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            screenOn = intent.action == Intent.ACTION_SCREEN_ON
+            if (screenOn) resume() else { bar.close(); pause() }
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+        actions = Actions(this) {}
+        voice = TextToSpeech(this) { }.apply { setSpeechRate(0.9f) }
+        wake = WakeListener(assets,
+            onWake = { main.post { show() } },
+            onError = { why -> main.post { wake.stop(); notify("Wake word stopped: $why") } })
+        bar = ListenBar(this, onHeard = { said ->
+            val reply = actions.run(parse(said))
+            voice?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "reply")
+            reply
+        }, onClosed = { hide() })
+        registerReceiver(screen, IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+        })
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == "stop") {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel("wake", "Hey Breezy", NotificationManager.IMPORTANCE_LOW)
+        )
+        try {
+            val note = note("Say \"Hey Breezy\"")
+            if (Build.VERSION.SDK_INT >= 30) startForeground(1, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            else startForeground(1, note)
+        } catch (e: Exception) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        resume()
+        // Android does not let a mic service restart itself from the background
+        return START_NOT_STICKY
+    }
+
+    private fun note(text: String): Notification {
+        val stop = PendingIntent.getService(
+            this, 0, Intent(this, WakeService::class.java).setAction("stop"), PendingIntent.FLAG_IMMUTABLE
+        )
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+        )
+        return Notification.Builder(this, "wake")
+            .setSmallIcon(R.drawable.icon_small)
+            .setContentTitle("Breezy is listening")
+            .setContentText(text)
+            .setContentIntent(open)
+            .addAction(Notification.Action.Builder(null, "Stop", stop).build())
+            .setOngoing(true)
+            .build()
+    }
+
+    private fun notify(text: String) =
+        getSystemService(NotificationManager::class.java).notify(1, note(text))
+
+    fun resume() {
+        if (!appVisible && screenOn && !barShown) wake.start()
+    }
+
+    fun pause() {
+        main.removeCallbacks(resumeLater)
+        wake.stop()
+    }
+
+    private fun show() {
+        if (barShown || appVisible || !screenOn) return
+        wake.stop()
+        voice?.stop()
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.BOTTOM }
+        try {
+            getSystemService(WindowManager::class.java).addView(bar, params)
+            barShown = true
+            bar.open(ArrayList(listOf("Breezy", "torch", "DND") + appNames(this)))
+        } catch (e: Exception) {
+            notify("Couldn't show the bar: ${e.message}")
+            resume()
+        }
+    }
+
+    private fun hide() {
+        if (!barShown) return
+        barShown = false
+        getSystemService(WindowManager::class.java).removeView(bar)
+        // Let the spoken reply finish before the mic opens again
+        main.postDelayed(resumeLater, 1500)
+    }
+
+    override fun onDestroy() {
+        instance = null
+        unregisterReceiver(screen)
+        bar.close()
+        pause()
+        voice?.shutdown()
+        super.onDestroy()
+    }
+}

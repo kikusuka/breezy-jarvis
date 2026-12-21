@@ -1,17 +1,11 @@
 package app.breezy.test
 
 import android.app.Activity
-import android.app.NotificationManager
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.provider.AlarmClock
 import android.speech.tts.TextToSpeech
-import android.telecom.TelecomManager
 import android.content.Intent
-import android.hardware.camera2.CameraCharacteristics
-import android.hardware.camera2.CameraManager
-import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -22,7 +16,6 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import kotlin.math.roundToInt
 
 class MainActivity : Activity() {
     private lateinit var log: TextView
@@ -33,6 +26,8 @@ class MainActivity : Activity() {
     private lateinit var toggle: Button
     private var wakeOn = true
     private lateinit var bar: ListenBar
+    private lateinit var actions: Actions
+    private lateinit var homeButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,11 +62,15 @@ class MainActivity : Activity() {
                 showState()
             }
         }
-        bar = ListenBar(this, onHeard = { handle(it) }, onClosed = {
+        bar = ListenBar(this, onHeard = { handle(it); null }, onClosed = {
             // Wait for any spoken reply before the mic opens again
             pulse.removeCallbacks(resume)
             pulse.postDelayed(resume, 2500)
         })
+        actions = Actions(this) {
+            requestPermissions(arrayOf(Manifest.permission.ANSWER_PHONE_CALLS), 2)
+        }
+        homeButton = Button(this).apply { setOnClickListener { homeScreen() } }
         val input = EditText(this).apply { hint = "Tell Breezy..." }
         val send = Button(this).apply {
             text = "Send"
@@ -95,12 +94,13 @@ class MainActivity : Activity() {
             addView(send, LinearLayout.LayoutParams(-1, -2))
             addView(mic, LinearLayout.LayoutParams(-1, -2))
             addView(toggle, LinearLayout.LayoutParams(-1, -2))
+            addView(homeButton, LinearLayout.LayoutParams(-1, -2))
         })
         addContentView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
     }
 
     private fun handle(said: String) {
-        val reply = run(parse(said))
+        val reply = actions.run(parse(said))
         log.append("\nYou: $said\nBreezy: $reply\n")
         (log.parent as ScrollView).post { (log.parent as ScrollView).fullScroll(ScrollView.FOCUS_DOWN) }
         voice?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "reply")
@@ -124,6 +124,9 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        WakeService.appVisible = true
+        WakeService.instance?.pause()
+        homeButton.text = if (WakeService.instance != null) "Home screen: on" else "Home screen: off"
         // Let spoken replies finish before the mic opens again
         pulse.postDelayed(resume, 800)
         showState()
@@ -134,6 +137,8 @@ class MainActivity : Activity() {
         pulse.removeCallbacks(resume)
         wake.stop()
         pulse.active = false
+        WakeService.appVisible = false
+        pulse.postDelayed({ if (!WakeService.appVisible) WakeService.instance?.resume() }, 1000)
         super.onPause()
     }
 
@@ -154,10 +159,7 @@ class MainActivity : Activity() {
         voice?.stop()
         pulse.removeCallbacks(resume)
         wake.stop()
-        val launchable = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val names = packageManager.queryIntentActivities(launchable, 0)
-            .map { it.loadLabel(packageManager).toString() }
-        bar.open(ArrayList(listOf("Breezy", "torch", "DND") + names))
+        bar.open(ArrayList(listOf("Breezy", "torch", "DND") + appNames(this)))
     }
 
     override fun onDestroy() {
@@ -165,114 +167,26 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    private fun run(command: Command): String = try {
-        when (command) {
-            is Command.Torch -> torch(command.on)
-            is Command.Volume -> volume(command.percent)
-            is Command.Dnd -> dnd(command.on)
-            is Command.VolumeStep -> volumeStep(command.up)
-            is Command.Brightness -> brightness(command.percent)
-            is Command.Alarm -> alarm(command.hour, command.minute)
-            is Command.Timer -> timer(command.seconds)
-            is Command.Open -> open(command.app)
-            is Command.Ask -> command.question
-            Command.EndCall -> endCall()
-            Command.Unknown -> "I don't know that one yet."
+    private fun homeScreen() {
+        if (WakeService.instance != null) {
+            stopService(Intent(this, WakeService::class.java))
+            homeButton.text = "Home screen: off"
+            return
         }
-    } catch (e: Exception) {
-        "That didn't work: ${e.message}"
-    }
-
-    private fun torch(on: Boolean): String {
-        val cameras = getSystemService(CameraManager::class.java)
-        val id = cameras.cameraIdList.firstOrNull {
-            cameras.getCameraCharacteristics(it)
-                .get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-        } ?: return "I can't find a flash on this phone."
-        cameras.setTorchMode(id, on)
-        return if (on) "Torch is on." else "Torch is off."
-    }
-
-    private fun volume(percent: Int): String {
-        val audio = getSystemService(AudioManager::class.java)
-        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-        val level = (max * percent / 100.0).roundToInt()
-        audio.setStreamVolume(AudioManager.STREAM_MUSIC, level, AudioManager.FLAG_SHOW_UI)
-        return "Media volume set to about $percent%."
-    }
-
-    private fun dnd(on: Boolean): String {
-        val notifications = getSystemService(NotificationManager::class.java)
-        if (!notifications.isNotificationPolicyAccessGranted) {
-            startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
-            return "Allow Breezy Assistant on this screen, then send that again."
+        if (!hasMic()) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 3)
+            return
         }
-        notifications.setInterruptionFilter(
-            if (on) NotificationManager.INTERRUPTION_FILTER_PRIORITY
-            else NotificationManager.INTERRUPTION_FILTER_ALL
-        )
-        return if (on) "Do not disturb is on." else "Do not disturb is off."
-    }
-
-    private fun volumeStep(up: Boolean): String {
-        val audio = getSystemService(AudioManager::class.java)
-        val direction = if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER
-        audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
-        return if (up) "Turned it up a little." else "Turned it down a little."
-    }
-
-    private fun brightness(percent: Int): String {
-        if (!Settings.System.canWrite(this)) {
-            startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
-            return "Allow Breezy Assistant on this screen, then ask again."
+        if (!Settings.canDrawOverlays(this)) {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            log.append("\nBreezy: Allow \"display over other apps\", come back, and tap Home screen again.\n")
+            return
         }
-        Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE,
-            Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
-        Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS,
-            (percent * 255 / 100).coerceAtLeast(5))
-        return "Brightness set to about $percent%."
-    }
-
-    private fun alarm(hour: Int, minute: Int): String {
-        startActivity(Intent(AlarmClock.ACTION_SET_ALARM)
-            .putExtra(AlarmClock.EXTRA_HOUR, hour)
-            .putExtra(AlarmClock.EXTRA_MINUTES, minute)
-            .putExtra(AlarmClock.EXTRA_SKIP_UI, true))
-        return "Asked your clock app for an alarm at %d:%02d.".format(hour, minute)
-    }
-
-    private fun timer(seconds: Int): String {
-        startActivity(Intent(AlarmClock.ACTION_SET_TIMER)
-            .putExtra(AlarmClock.EXTRA_LENGTH, seconds)
-            .putExtra(AlarmClock.EXTRA_SKIP_UI, true))
-        return "Asked your clock app to start the timer."
-    }
-
-    private fun open(name: String): String {
-        val launchable = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val apps = packageManager.queryIntentActivities(launchable, 0)
-            .map { it.loadLabel(packageManager).toString() to it.activityInfo.packageName }
-        fun find(wanted: String) = apps.firstOrNull { it.first.equals(wanted, true) }
-            ?: apps.filter { it.first.startsWith(wanted, true) }.singleOrNull()
-        // Names the speech service tends to get wrong
-        val heardAs = mapOf("cloud" to "claude", "lord" to "claude", "clod" to "claude")
-        val match = find(name)
-            ?: heardAs[name]?.let { find(it) }
-            ?: return "I couldn't find one app called $name."
-        val intent = packageManager.getLaunchIntentForPackage(match.second)
-            ?: return "I can't open ${match.first}."
-        startActivity(intent)
-        return "Opening ${match.first}."
-    }
-
-    private fun endCall(): String {
-        if (Build.VERSION.SDK_INT < 28) return "This Android version can't do that."
-        if (checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.ANSWER_PHONE_CALLS), 2)
-            return "Allow phone access, then ask again."
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4)
         }
-        @Suppress("DEPRECATION")
-        val ended = getSystemService(TelecomManager::class.java).endCall()
-        return if (ended) "Call ended." else "I couldn't end a call."
+        startForegroundService(Intent(this, WakeService::class.java))
+        homeButton.text = "Home screen: on"
     }
 }
