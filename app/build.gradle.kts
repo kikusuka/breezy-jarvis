@@ -1,0 +1,21 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "app.breezy.test"
+    compileSdk = 35
+    defaultConfig {
+        applicationId = "app.breezy.test"
+        minSdk = 26
+        // 34 for this sideloaded test: newer targets change how apps control DND
+        targetSdk = 34
+        versionCode = 1
+        versionName = "0.1"
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+}
