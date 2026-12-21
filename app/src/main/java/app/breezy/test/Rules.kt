@@ -26,7 +26,7 @@ private val polite = Regex("^(?:(?:can|could|would|will) you |please )+")
 fun parse(input: String): Command {
     val heard = input.lowercase().replace('’', '\'')
         .replace("a.m.", "am").replace("p.m.", "pm").trim().trimEnd('.', '!', '?')
-    val t = heard.replaceFirst(wake, "").replaceFirst(polite, "").removeSuffix(" please")
+    val t = heard.replaceFirst(wake, "").replaceFirst(polite, "").replace(Regex("(?: (?:for me|please|right now|now))+$"), "")
     if (t.isEmpty() && heard.isNotEmpty()) return Command.Ask("Yes, I'm listening.")
     // Never act on a negated sentence
     if (has(t, "don't|dont|do not turn|never|do not (cut|end|hang|open|set)")) return Command.Unknown

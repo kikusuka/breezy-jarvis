@@ -257,8 +257,12 @@ class MainActivity : Activity() {
         val launchable = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val apps = packageManager.queryIntentActivities(launchable, 0)
             .map { it.loadLabel(packageManager).toString() to it.activityInfo.packageName }
-        val match = apps.firstOrNull { it.first.equals(name, true) }
-            ?: apps.filter { it.first.startsWith(name, true) }.singleOrNull()
+        fun find(wanted: String) = apps.firstOrNull { it.first.equals(wanted, true) }
+            ?: apps.filter { it.first.startsWith(wanted, true) }.singleOrNull()
+        // Names the speech service tends to get wrong
+        val heardAs = mapOf("cloud" to "claude", "lord" to "claude", "clod" to "claude")
+        val match = find(name)
+            ?: heardAs[name]?.let { find(it) }
             ?: return "I couldn't find one app called $name."
         val intent = packageManager.getLaunchIntentForPackage(match.second)
             ?: return "I can't open ${match.first}."
