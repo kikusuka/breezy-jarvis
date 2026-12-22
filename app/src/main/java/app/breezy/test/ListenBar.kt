@@ -16,7 +16,7 @@ import android.widget.TextView
 /** Breezy's own bottom bar, shown instead of the system speech popup. */
 class ListenBar(
     context: Context,
-    private val onHeard: (String) -> String?,
+    private val onHeard: (String, (String?) -> Unit) -> Unit,
     private val onClosed: () -> Unit
 ) : LinearLayout(context) {
     private val pulse = PulseView(context)
@@ -68,11 +68,17 @@ class ListenBar(
                 override fun onResults(results: Bundle?) {
                     val said = first(results)
                     pulse.active = false
-                    val reply = said?.let { onHeard(it) }
-                    if (reply == null) close()
-                    else {
-                        words.text = reply
-                        postDelayed(closeLater, 2500)
+                    if (said == null) { close(); return }
+                    words.text = "Thinking..."
+                    onHeard(said) { reply ->
+                        if (isOpen) {
+                            if (reply == null) close()
+                            else {
+                                words.text = reply
+                                removeCallbacks(closeLater)
+                                postDelayed(closeLater, 2500L + reply.length * 25L)
+                            }
+                        }
                     }
                 }
                 override fun onError(error: Int) {

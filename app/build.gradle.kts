@@ -11,8 +11,8 @@ android {
         // 34 for this sideloaded test: newer targets change how apps control DND
         targetSdk = 34
         ndk { abiFilters += "arm64-v8a" }
-        versionCode = 8
-        versionName = "0.8"
+        versionCode = 9
+        versionName = "0.9"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -23,4 +23,5 @@ android {
 dependencies {
     // Downloaded by the build workflow
     implementation(files("libs/sherpa-onnx.aar"))
+    implementation("com.google.mediapipe:tasks-genai:0.10.24")
 }

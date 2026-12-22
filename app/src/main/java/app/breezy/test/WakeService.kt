@@ -53,10 +53,12 @@ class WakeService : Service() {
         wake = WakeListener(assets,
             onWake = { main.post { show() } },
             onError = { why -> main.post { wake.stop(); notify("Wake word stopped: $why") } })
-        bar = ListenBar(this, onHeard = { said ->
-            val reply = actions.run(parse(said))
-            voice?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "reply")
-            reply
+        Brain.warm(this)
+        bar = ListenBar(this, onHeard = { said, done ->
+            Assistant.handle(this, actions, said) { reply ->
+                voice?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "reply")
+                done(reply)
+            }
         }, onClosed = { hide() })
         registerReceiver(screen, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)

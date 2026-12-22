@@ -28,6 +28,7 @@ class MainActivity : Activity() {
     private lateinit var bar: ListenBar
     private lateinit var actions: Actions
     private lateinit var homeButton: Button
+    private lateinit var brainButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,7 +63,7 @@ class MainActivity : Activity() {
                 showState()
             }
         }
-        bar = ListenBar(this, onHeard = { handle(it); null }, onClosed = {
+        bar = ListenBar(this, onHeard = { said, done -> handle(said) { done(it) } }, onClosed = {
             // Wait for any spoken reply before the mic opens again
             pulse.removeCallbacks(resume)
             pulse.postDelayed(resume, 2500)
@@ -71,6 +72,7 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.ANSWER_PHONE_CALLS), 2)
         }
         homeButton = Button(this).apply { setOnClickListener { homeScreen() } }
+        brainButton = Button(this).apply { setOnClickListener { brain() } }
         val input = EditText(this).apply { hint = "Tell Breezy..." }
         val send = Button(this).apply {
             text = "Send"
@@ -95,15 +97,37 @@ class MainActivity : Activity() {
             addView(mic, LinearLayout.LayoutParams(-1, -2))
             addView(toggle, LinearLayout.LayoutParams(-1, -2))
             addView(homeButton, LinearLayout.LayoutParams(-1, -2))
+            addView(brainButton, LinearLayout.LayoutParams(-1, -2))
         })
         addContentView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
     }
 
-    private fun handle(said: String) {
-        val reply = actions.run(parse(said))
-        log.append("\nYou: $said\nBreezy: $reply\n")
-        (log.parent as ScrollView).post { (log.parent as ScrollView).fullScroll(ScrollView.FOCUS_DOWN) }
-        voice?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "reply")
+    private fun handle(said: String, done: (String) -> Unit = {}) {
+        log.append("\nYou: $said\n")
+        Assistant.handle(this, actions, said) { reply ->
+            log.append("Breezy: $reply\n")
+            (log.parent as ScrollView).post { (log.parent as ScrollView).fullScroll(ScrollView.FOCUS_DOWN) }
+            voice?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "reply")
+            done(reply)
+        }
+    }
+
+    private fun showBrain() {
+        brainButton.text = when {
+            Brain.downloading -> "Brain: downloading ${Brain.progress}% (keep the app open)"
+            Brain.ready(this) -> "Brain: ready"
+            else -> "Brain: download (550 MB, Wi-Fi)"
+        }
+    }
+
+    private fun brain() {
+        if (Brain.downloading || Brain.ready(this)) return
+        Brain.download(this, onProgress = { showBrain() }, onDone = { error ->
+            showBrain()
+            if (error == null) Brain.warm(this)
+            log.append(if (error == null) "\nBreezy: My brain is ready.\n" else "\nBreezy: Download failed: $error\n")
+        })
+        showBrain()
     }
 
     private fun hasMic() =
@@ -130,6 +154,8 @@ class MainActivity : Activity() {
         // Let spoken replies finish before the mic opens again
         pulse.postDelayed(resume, 800)
         showState()
+        showBrain()
+        Brain.warm(this)
     }
 
     override fun onPause() {
