@@ -1,122 +1,273 @@
 package app.breezy.test
 
-import android.app.Activity
 import android.Manifest
+import android.app.Activity
+import android.app.NotificationManager
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.speech.tts.TextToSpeech
-import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.widget.Button
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.Gravity
+import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 
 class MainActivity : Activity() {
-    private lateinit var log: TextView
     private var voice: TextToSpeech? = null
     private lateinit var wake: WakeListener
-    private lateinit var pulse: PulseView
+    private lateinit var face: FaceView
     private lateinit var status: TextView
-    private lateinit var toggle: Button
     private var wakeOn = true
     private lateinit var bar: ListenBar
     private lateinit var actions: Actions
-    private lateinit var homeButton: Button
-    private lateinit var brainButton: Button
+    private lateinit var chat: LinearLayout
+    private lateinit var chatScroll: ScrollView
+    private lateinit var home: View
+    private lateinit var settings: View
+    private lateinit var wakeSwitch: Switch
+    private lateinit var homeSwitch: Switch
+    private lateinit var brainState: TextView
+    private lateinit var dndState: TextView
+    private lateinit var brightState: TextView
+    private lateinit var overlayState: TextView
+    private lateinit var phoneState: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        log = TextView(this).apply {
-            textSize = 18f
-            text = "Try: torch on, it's too loud, timer 5 minutes, open camera\n"
+        window.statusBarColor = Style.BG
+        window.navigationBarColor = Style.BG
+        voice = TextToSpeech(this) { }.apply {
+            setSpeechRate(0.9f)
+            setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(id: String?) = mood(FaceView.Mood.SPEAKING)
+                override fun onDone(id: String?) = mood(null)
+                @Deprecated("needed by the base class")
+                override fun onError(id: String?) = mood(null)
+            })
         }
-        voice = TextToSpeech(this) { }.apply { setSpeechRate(0.9f) }
-        val mic = Button(this).apply {
-            text = "Speak"
-            setOnClickListener { listen() }
-        }
-        log.setTextColor(0xFFE6EDF3.toInt())
         wake = WakeListener(assets,
             onWake = { runOnUiThread { listen() } },
             onError = { why -> runOnUiThread {
                 wake.stop()
                 wakeOn = false
                 showState()
-                log.append("\nWake word stopped: $why\n")
+                say("Wake word stopped: $why", false)
             } })
-        pulse = PulseView(this).apply { setOnClickListener { listen() } }
-        status = TextView(this).apply {
-            textSize = 16f
-            gravity = Gravity.CENTER
-            setTextColor(0xFF8B949E.toInt())
-        }
-        toggle = Button(this).apply {
-            setOnClickListener {
-                wakeOn = !wakeOn
-                if (wakeOn) resumeWake() else wake.stop()
-                showState()
-            }
-        }
         bar = ListenBar(this, onHeard = { said, done -> handle(said) { done(it) } }, onClosed = {
             // Wait for any spoken reply before the mic opens again
-            pulse.removeCallbacks(resume)
-            pulse.postDelayed(resume, 2500)
+            face.removeCallbacks(resume)
+            face.postDelayed(resume, 2500)
+            showState()
         })
         actions = Actions(this) {
             requestPermissions(arrayOf(Manifest.permission.ANSWER_PHONE_CALLS), 2)
         }
-        homeButton = Button(this).apply { setOnClickListener { homeScreen() } }
-        brainButton = Button(this).apply { setOnClickListener { brain() } }
-        val input = EditText(this).apply { hint = "Tell Breezy..." }
-        val send = Button(this).apply {
-            text = "Send"
-            setOnClickListener {
-                val said = input.text.toString()
-                if (said.isNotBlank()) {
-                    handle(said)
-                    input.text.clear()
-                }
+        home = buildHome()
+        settings = buildSettings().apply { visibility = View.GONE }
+        setContentView(FrameLayout(this).apply {
+            setBackgroundColor(Style.BG)
+            addView(home)
+            addView(settings)
+            addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        })
+    }
+
+    private fun buildHome(): View {
+        face = FaceView(this).apply { setOnClickListener { listen() } }
+        status = label("", 15f, Style.MUTED).apply { gravity = Gravity.CENTER }
+        chat = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        chatScroll = ScrollView(this).apply { addView(chat) }
+
+        val input = EditText(this).apply {
+            hint = "Ask Breezy"
+            setHintTextColor(Style.MUTED)
+            setTextColor(Style.TEXT)
+            background = rounded(Style.SURFACE, 28)
+            setPadding(dp(20), dp(14), dp(20), dp(14))
+            isSingleLine = true
+            imeOptions = EditorInfo.IME_ACTION_SEND
+        }
+        val round = ImageButton(this).apply {
+            setImageResource(R.drawable.ic_mic)
+            background = rounded(Style.TEAL, 28)
+            contentDescription = "Talk or send"
+        }
+        fun submit() {
+            val said = input.text.toString()
+            if (said.isBlank()) listen()
+            else {
+                handle(said)
+                input.text.clear()
             }
         }
-        val scroll = ScrollView(this).apply { addView(log) }
-        setContentView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFF0D1117.toInt())
-            addView(pulse, LinearLayout.LayoutParams(-1, 360))
-            addView(status, LinearLayout.LayoutParams(-1, -2))
-            setPadding(48, 96, 48, 48)
-            addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-            addView(input, LinearLayout.LayoutParams(-1, -2))
-            addView(send, LinearLayout.LayoutParams(-1, -2))
-            addView(mic, LinearLayout.LayoutParams(-1, -2))
-            addView(toggle, LinearLayout.LayoutParams(-1, -2))
-            addView(homeButton, LinearLayout.LayoutParams(-1, -2))
-            addView(brainButton, LinearLayout.LayoutParams(-1, -2))
+        round.setOnClickListener { submit() }
+        input.setOnEditorActionListener { _, _, _ -> submit(); true }
+        input.addTextChangedListener(object : TextWatcher {
+            override fun afterTextChanged(s: Editable?) =
+                round.setImageResource(if (s.isNullOrBlank()) R.drawable.ic_mic else R.drawable.ic_send)
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
         })
-        addContentView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+
+        val top = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(label("Breezy", 22f), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(label("Settings", 15f, Style.TEAL).apply {
+                setPadding(dp(16), dp(12), 0, dp(12))
+                setOnClickListener { showSettings(true) }
+            })
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(16), dp(20), dp(16))
+            addView(top)
+            addView(face, LinearLayout.LayoutParams(-1, dp(210)))
+            addView(status, LinearLayout.LayoutParams(-1, -2))
+            addView(chatScroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(12) })
+            addView(LinearLayout(this@MainActivity).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(input, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
+                addView(round, LinearLayout.LayoutParams(dp(56), dp(56)))
+            })
+        }
+    }
+
+    private fun row(title: String, detail: TextView, extra: View? = null, tap: (() -> Unit)? = null) =
+        LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(Style.SURFACE, 18)
+            setPadding(dp(18), dp(14), dp(18), dp(14))
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(label(title, 16f))
+                addView(detail)
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            if (extra != null) addView(extra)
+            if (tap != null) setOnClickListener { tap() }
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
+        }
+
+    private fun detail(words: String = "") = label(words, 13f, Style.MUTED)
+
+    private fun heading(words: String) = label(words, 13f, Style.TEAL).apply { setPadding(dp(4), dp(14), 0, dp(8)) }
+
+    private fun buildSettings(): View {
+        wakeSwitch = Switch(this).apply {
+            setOnClickListener {
+                wakeOn = isChecked
+                if (wakeOn) resumeWake() else wake.stop()
+                showState()
+            }
+        }
+        homeSwitch = Switch(this).apply { setOnClickListener { homeScreen() } }
+        brainState = detail()
+        dndState = detail()
+        brightState = detail()
+        overlayState = detail()
+        phoneState = detail()
+        val pack = Uri.parse("package:$packageName")
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(16), dp(20), dp(32))
+            addView(label("\u2039  Settings", 22f).apply {
+                setPadding(0, 0, 0, dp(12))
+                setOnClickListener { showSettings(false) }
+            })
+            addView(heading("LISTENING"))
+            addView(row("Hey Breezy in this app", detail("Listens while Breezy is open"), wakeSwitch))
+            addView(row("Hey Breezy everywhere", detail("Home screen and other apps"), homeSwitch))
+            addView(heading("BRAIN"))
+            addView(row("On-phone brain", brainState) { brain() })
+            addView(heading("ACCESS"))
+            addView(row("Show over other apps", overlayState) {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pack))
+            })
+            addView(row("Do not disturb", dndState) {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+            })
+            addView(row("Screen brightness", brightState) {
+                startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, pack))
+            })
+            addView(row("Ending calls", phoneState) {
+                requestPermissions(arrayOf(Manifest.permission.ANSWER_PHONE_CALLS), 2)
+            })
+            addView(heading("PRIVACY"))
+            addView(detail("Actions and the brain run on this phone. Speech is turned into text by your phone's speech service, which may use the internet."))
+        }
+        return ScrollView(this).apply {
+            setBackgroundColor(Style.BG)
+            isClickable = true
+            addView(page)
+        }
+    }
+
+    private fun showSettings(show: Boolean) {
+        settings.visibility = if (show) View.VISIBLE else View.GONE
+        home.visibility = if (show) View.GONE else View.VISIBLE
+        showState()
+    }
+
+    @Deprecated("simple back handling is enough here")
+    override fun onBackPressed() {
+        if (bar.isOpen) bar.close()
+        else if (settings.visibility == View.VISIBLE) showSettings(false)
+        else @Suppress("DEPRECATION") super.onBackPressed()
+    }
+
+    private fun showAccess() {
+        fun words(ok: Boolean) = if (ok) "Allowed" else "Tap to allow"
+        overlayState.text = words(Settings.canDrawOverlays(this))
+        dndState.text = words(getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted)
+        brightState.text = words(Settings.System.canWrite(this))
+        phoneState.text = words(checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED)
+    }
+
+    /** null means go back to resting. */
+    private fun mood(next: FaceView.Mood?) = runOnUiThread {
+        face.mood = next ?: if (wakeOn && hasMic()) FaceView.Mood.IDLE else FaceView.Mood.OFF
+    }
+
+    private fun say(words: String, mine: Boolean) {
+        val bubble = label(words, 16f, if (mine) Style.BG else Style.TEXT).apply {
+            background = rounded(if (mine) Style.TEAL else Style.SURFACE, 18)
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            maxWidth = resources.displayMetrics.widthPixels * 3 / 4
+        }
+        chat.addView(bubble, LinearLayout.LayoutParams(-2, -2).apply {
+            gravity = if (mine) Gravity.END else Gravity.START
+            bottomMargin = dp(8)
+        })
+        chatScroll.post { chatScroll.fullScroll(ScrollView.FOCUS_DOWN) }
     }
 
     private fun handle(said: String, done: (String) -> Unit = {}) {
-        log.append("\nYou: $said\n")
+        say(said, true)
+        mood(FaceView.Mood.THINKING)
         Assistant.handle(this, actions, said) { reply ->
-            log.append("Breezy: $reply\n")
-            (log.parent as ScrollView).post { (log.parent as ScrollView).fullScroll(ScrollView.FOCUS_DOWN) }
+            say(reply, false)
+            mood(null)
             voice?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "reply")
             done(reply)
         }
     }
 
     private fun showBrain() {
-        brainButton.text = when {
-            Brain.downloading -> "Brain: downloading ${Brain.progress}% (keep the app open)"
-            Brain.ready(this) -> "Brain: ready"
-            else -> "Brain: download (550 MB, Wi-Fi)"
+        brainState.text = when {
+            Brain.downloading -> "Downloading ${Brain.progress}%. Keep the app open."
+            Brain.ready(this) -> "Ready"
+            else -> "Tap to download (550 MB, use Wi-Fi)"
         }
     }
 
@@ -125,7 +276,7 @@ class MainActivity : Activity() {
         Brain.download(this, onProgress = { showBrain() }, onDone = { error ->
             showBrain()
             if (error == null) Brain.warm(this)
-            log.append(if (error == null) "\nBreezy: My brain is ready.\n" else "\nBreezy: Download failed: $error\n")
+            say(if (error == null) "My brain is ready." else "Download failed: $error", false)
         })
         showBrain()
     }
@@ -141,18 +292,19 @@ class MainActivity : Activity() {
 
     private fun showState() {
         val active = wakeOn && hasMic()
-        pulse.active = active
-        status.text = if (active) "Say \"Hey Breezy\"" else "Tap Speak to talk"
-        toggle.text = if (wakeOn) "Hey Breezy: on" else "Hey Breezy: off"
+        face.mood = if (active) FaceView.Mood.IDLE else FaceView.Mood.OFF
+        status.text = if (active) "Say \"Hey Breezy\"" else "Tap the mic to talk"
+        wakeSwitch.isChecked = wakeOn
+        homeSwitch.isChecked = WakeService.instance != null
+        showAccess()
     }
 
     override fun onResume() {
         super.onResume()
         WakeService.appVisible = true
         WakeService.instance?.pause()
-        homeButton.text = if (WakeService.instance != null) "Home screen: on" else "Home screen: off"
         // Let spoken replies finish before the mic opens again
-        pulse.postDelayed(resume, 800)
+        face.postDelayed(resume, 800)
         showState()
         showBrain()
         Brain.warm(this)
@@ -160,11 +312,10 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         bar.close()
-        pulse.removeCallbacks(resume)
+        face.removeCallbacks(resume)
         wake.stop()
-        pulse.active = false
         WakeService.appVisible = false
-        pulse.postDelayed({ if (!WakeService.appVisible) WakeService.instance?.resume() }, 1000)
+        face.postDelayed({ if (!WakeService.appVisible) WakeService.instance?.resume() }, 1000)
         super.onPause()
     }
 
@@ -183,7 +334,7 @@ class MainActivity : Activity() {
             return
         }
         voice?.stop()
-        pulse.removeCallbacks(resume)
+        face.removeCallbacks(resume)
         wake.stop()
         bar.open(ArrayList(listOf("Breezy", "torch", "DND") + appNames(this)))
     }
@@ -196,16 +347,16 @@ class MainActivity : Activity() {
     private fun homeScreen() {
         if (WakeService.instance != null) {
             stopService(Intent(this, WakeService::class.java))
-            homeButton.text = "Home screen: off"
+            homeSwitch.isChecked = false
             return
         }
+        homeSwitch.isChecked = false
         if (!hasMic()) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 3)
             return
         }
         if (!Settings.canDrawOverlays(this)) {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-            log.append("\nBreezy: Allow \"display over other apps\", come back, and tap Home screen again.\n")
             return
         }
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -213,6 +364,6 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4)
         }
         startForegroundService(Intent(this, WakeService::class.java))
-        homeButton.text = "Home screen: on"
+        homeSwitch.isChecked = true
     }
 }
