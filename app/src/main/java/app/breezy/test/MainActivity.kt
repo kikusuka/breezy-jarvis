@@ -43,6 +43,7 @@ class MainActivity : Activity() {
     private lateinit var brightState: TextView
     private lateinit var overlayState: TextView
     private lateinit var phoneState: TextView
+    private lateinit var contactState: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -177,6 +178,7 @@ class MainActivity : Activity() {
         brightState = detail()
         overlayState = detail()
         phoneState = detail()
+        contactState = detail()
         val pack = Uri.parse("package:$packageName")
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -202,6 +204,9 @@ class MainActivity : Activity() {
             })
             addView(row("Ending calls", phoneState) {
                 requestPermissions(arrayOf(Manifest.permission.ANSWER_PHONE_CALLS), 2)
+            })
+            addView(row("Contacts, for calls and messages", contactState) {
+                requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 5)
             })
             addView(heading("PRIVACY"))
             addView(detail("Actions and the brain run on this phone. Speech is turned into text by your phone's speech service, which may use the internet."))
@@ -231,6 +236,7 @@ class MainActivity : Activity() {
         overlayState.text = words(Settings.canDrawOverlays(this))
         dndState.text = words(getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted)
         brightState.text = words(Settings.System.canWrite(this))
+        contactState.text = words(checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED)
         phoneState.text = words(checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED)
     }
 

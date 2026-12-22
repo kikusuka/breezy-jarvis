@@ -66,6 +66,12 @@ fun decide(said: String, output: String): Decision {
             val minute = number(json, "minute") ?: 0
             if (hour != null && hour in 0..23 && minute in 0..59) Command.Alarm(hour, minute) else null
         }
+        // The name has to be one you actually said
+        "call" -> json.optString("name").trim().lowercase()
+            .takeIf { it.isNotEmpty() && said.lowercase().contains(it) }?.let { Command.Call(it) }
+        "message" -> json.optString("name").trim().lowercase()
+            .takeIf { it.isNotEmpty() && said.lowercase().contains(it) }
+            ?.let { Command.Message(it, json.optString("text").trim()) }
         "open" -> json.optString("app").trim().takeIf { it.length in 1..40 }?.let { Command.Open(it.lowercase()) }
         else -> null // anything else, including ending calls, is refused
     }

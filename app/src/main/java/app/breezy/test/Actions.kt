@@ -11,6 +11,11 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.provider.AlarmClock
+import android.provider.CalendarContract
+import android.provider.ContactsContract
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 import android.provider.Settings
 import android.telecom.TelecomManager
 import kotlin.math.roundToInt
@@ -35,6 +40,9 @@ class Actions(private val context: Context, private val askPhoneAccess: () -> Un
             is Command.Open -> open(command.app)
             is Command.Ask -> command.question
             Command.EndCall -> endCall()
+            is Command.Call -> call(command.name)
+            is Command.Message -> message(command.name, command.text)
+            is Command.Event -> event(command)
             Command.Unknown -> "I don't know that one yet."
         }
     } catch (e: Exception) {
@@ -124,6 +132,63 @@ class Actions(private val context: Context, private val askPhoneAccess: () -> Un
             ?: return "I can't open ${match.first}."
         launch(intent)
         return "Opening ${match.first}."
+    }
+
+    /** Returns the saved name and number, or a sentence explaining why not. */
+    private fun lookUp(wanted: String): Pair<Pair<String, String>?, String> {
+        if (wanted.matches(Regex("[+\\d][\\d ]{2,}"))) return (wanted to wanted) to ""
+        if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            return null to "I need contacts access. Allow it in Breezy's settings, then ask again."
+        }
+        val phone = ContactsContract.CommonDataKinds.Phone.CONTENT_URI
+        val found = mutableListOf<Pair<String, String>>()
+        context.contentResolver.query(phone, arrayOf(
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+            ContactsContract.CommonDataKinds.Phone.NUMBER
+        ), null, null, null)?.use {
+            while (it.moveToNext()) found.add((it.getString(0) ?: continue) to (it.getString(1) ?: continue))
+        }
+        val exact = found.filter { it.first.equals(wanted, true) }
+        val close = exact.ifEmpty { found.filter { c -> c.first.split(" ").any { it.equals(wanted, true) } } }
+        val names = close.map { it.first }.distinct()
+        return when (names.size) {
+            0 -> null to "I couldn't find $wanted in your contacts."
+            1 -> close.first() to ""
+            else -> null to "Which one: ${names.take(3).joinToString(", ")}? Say the full name."
+        }
+    }
+
+    private fun call(name: String): String {
+        val (person, problem) = lookUp(name)
+        if (person == null) return problem
+        launch(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", person.second, null)))
+        return "Here's ${person.first}. Tap call when you're ready."
+    }
+
+    private fun message(name: String, text: String): String {
+        val (person, problem) = lookUp(name)
+        if (person == null) return problem
+        launch(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", person.second, null)).putExtra("sms_body", text))
+        return "Message to ${person.first} is ready. Check it and tap send."
+    }
+
+    private fun event(e: Command.Event): String {
+        val start = Calendar.getInstance()
+        start.set(Calendar.SECOND, 0)
+        if (e.weekday != null) {
+            var ahead = (e.weekday - start.get(Calendar.DAY_OF_WEEK) + 7) % 7
+            if (ahead == 0) ahead = 7
+            start.add(Calendar.DAY_OF_YEAR, ahead)
+        } else start.add(Calendar.DAY_OF_YEAR, e.daysAhead)
+        start.set(Calendar.HOUR_OF_DAY, e.hour ?: 9)
+        start.set(Calendar.MINUTE, e.minute)
+        launch(Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
+            .putExtra(CalendarContract.Events.TITLE, e.title)
+            .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start.timeInMillis)
+            .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, start.timeInMillis + 3_600_000)
+            .putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, false))
+        val day = SimpleDateFormat("EEEE d MMMM, h:mm a", Locale.US).format(start.time)
+        return "${e.title}, $day. Check it and tap save."
     }
 
     private fun endCall(): String {

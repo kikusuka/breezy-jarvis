@@ -11,6 +11,10 @@ sealed interface Command {
     data class Open(val app: String) : Command
     data class Ask(val question: String) : Command
     object EndCall : Command
+    data class Call(val name: String) : Command
+    data class Message(val name: String, val text: String) : Command
+    /** weekday: 1 Sunday to 7 Saturday. daysAhead is used when no weekday was named. */
+    data class Event(val title: String, val weekday: Int?, val daysAhead: Int, val hour: Int?, val minute: Int) : Command
     object Unknown : Command
 }
 
@@ -28,6 +32,10 @@ fun parse(input: String): Command {
         .replace("a.m.", "am").replace("p.m.", "pm").trim().trimEnd('.', '!', '?')
     val t = heard.replaceFirst(wake, "").replaceFirst(polite, "").replace(Regex("(?: (?:for me|please|right now|now))+$"), "")
     if (t.isEmpty() && heard.isNotEmpty()) return Command.Ask("Yes, I'm listening.")
+    // Checked before the negation guard, so a message may contain "don't"
+    Regex("^(?:send (?:a )?(?:message|text) to|message|text) (?:my )?(\\S+)(?: (?:that |saying )?(.+))?$").find(t)?.let {
+        return Command.Message(it.groupValues[1], it.groupValues[2])
+    }
     // Never act on a negated sentence
     if (has(t, "don't|dont|do not turn|never|do not (cut|end|hang|open|set)")) return Command.Unknown
 
@@ -53,6 +61,9 @@ fun parse(input: String): Command {
         if (half != "") hour = hour % 12 + if (half == "pm") 12 else 0
         return Command.Alarm(hour, minute)
     }
+
+    Regex("^(?:call|ring|dial|phone) (?:up )?(?:my )?(.+)$").find(t)?.let { return Command.Call(it.groupValues[1]) }
+    parseEvent(t)?.let { return it }
 
     val on = has(t, "on|enable|start")
     val off = has(t, "off|disable|stop|turn of")
@@ -86,4 +97,38 @@ fun parse(input: String): Command {
         return Command.Open(it.groupValues[1])
     }
     return Command.Unknown
+}
+
+private val days = listOf("sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday")
+
+private fun parseEvent(t: String): Command? {
+    val verb = Regex("^(?:add|schedule|create|put|book|remind me(?: to| about)?) (?:an? )?").find(t) ?: return null
+    var rest = t.substring(verb.range.last + 1)
+    val dayPattern = "\\b(?:on |next |this )?(today|tomorrow|${days.joinToString("|")})\\b"
+    val day = Regex(dayPattern).find(rest)?.groupValues?.get(1)
+    val time = Regex("\\bat (\\d{1,2})(?:[:. ](\\d{2}))?\\s*(am|pm)?\\b").find(rest)
+    val calendarWords = has(t, "calendar|meeting|appointment|event|remind me")
+    if (day == null && time == null && !calendarWords) return null
+
+    var hour = time?.groupValues?.get(1)?.toInt()
+    val minute = time?.groupValues?.get(2)?.toIntOrNull() ?: 0
+    val half = time?.groupValues?.get(3).orEmpty()
+    if (hour != null) {
+        if (hour > 23 || minute > 59) return Command.Ask("What time is that?")
+        // You check it before saving, so guess the likelier half of the day
+        hour = when {
+            half == "pm" -> hour % 12 + 12
+            half == "am" -> hour % 12
+            hour in 1..7 -> hour + 12
+            else -> hour
+        }
+    }
+    time?.let { rest = rest.replace(it.value, "") }
+    rest = rest.replace(Regex(dayPattern), "")
+        .replace(Regex("\\b(?:to|in|on) (?:my |the )?calendar\\b"), "")
+        .replace(Regex("\\s+"), " ").trim()
+    return Command.Event(
+        rest.ifEmpty { "Reminder" }, day?.let { days.indexOf(it) + 1 }?.takeIf { it > 0 },
+        if (day == "tomorrow") 1 else 0, hour, minute
+    )
 }
