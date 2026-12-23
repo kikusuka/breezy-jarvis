@@ -13,6 +13,7 @@ import android.os.Build
 import android.provider.AlarmClock
 import android.provider.CalendarContract
 import android.provider.ContactsContract
+import android.provider.ContactsContract.CommonDataKinds.Phone
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -157,12 +158,11 @@ class Actions(private val context: Context, private val askPhoneAccess: () -> Un
         if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
             return "I need contacts access. Allow it in Breezy's settings, then ask again."
         }
-        val kinds = ContactsContract.CommonDataKinds.Phone
         val found = mutableListOf<Number>()
-        context.contentResolver.query(kinds.CONTENT_URI,
-            arrayOf(kinds.DISPLAY_NAME, kinds.NUMBER, kinds.TYPE, kinds.LABEL), null, null, null)?.use {
+        context.contentResolver.query(Phone.CONTENT_URI,
+            arrayOf(Phone.DISPLAY_NAME, Phone.NUMBER, Phone.TYPE, Phone.LABEL), null, null, null)?.use {
             while (it.moveToNext()) {
-                val label = kinds.getTypeLabel(context.resources, it.getInt(2), it.getString(3)).toString()
+                val label = Phone.getTypeLabel(context.resources, it.getInt(2), it.getString(3)).toString()
                 found.add(Number(it.getString(0) ?: continue, it.getString(1) ?: continue, label))
             }
         }
