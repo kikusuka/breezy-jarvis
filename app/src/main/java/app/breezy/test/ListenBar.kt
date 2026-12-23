@@ -37,7 +37,13 @@ class ListenBar(
     private var recognizer: SpeechRecognizer? = null
     private var hints = ArrayList<String>()
     private var lastActive = 0L
-    private val listenAgain = Runnable { if (isOpen && !isResting) listen() }
+    private val listenAgain: Runnable = object : Runnable {
+        override fun run() {
+            if (!isOpen || isResting) return
+            // Don't open the mic while Breezy is still talking
+            if (Voice.busy) postDelayed(this, 300) else listen()
+        }
+    }
     private val restLater = Runnable { rest() }
     private val closeLater = Runnable { close() }
     private val leaves = Regex("^(Opening |Calling |Here's |Message to )|tap save\\.$")
@@ -150,7 +156,7 @@ class ListenBar(
                         words.text = reply
                         face.mood = FaceView.Mood.SPEAKING
                         // Time for the reply to be spoken before the mic opens again
-                        val talking = 900L + reply.length * 70L
+                        val talking = 900L + reply.length * 40L
                         lastActive = SystemClock.elapsedRealtime() + talking
                         postDelayed(if (leaves.containsMatchIn(reply)) restLater else listenAgain, talking)
                     }

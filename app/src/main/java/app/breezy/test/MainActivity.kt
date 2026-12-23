@@ -9,8 +9,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
@@ -25,7 +23,7 @@ import android.widget.Switch
 import android.widget.TextView
 
 class MainActivity : Activity() {
-    private var voice: TextToSpeech? = null
+    private var voice: Voice? = null
     private lateinit var wake: WakeListener
     private lateinit var face: FaceView
     private lateinit var status: TextView
@@ -45,20 +43,17 @@ class MainActivity : Activity() {
     private lateinit var phoneState: TextView
     private lateinit var contactState: TextView
     private lateinit var voiceState: TextView
+    private lateinit var soundState: TextView
     private var learning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Style.BG
         window.navigationBarColor = Style.BG
-        voice = TextToSpeech(this) { }.apply {
-            setSpeechRate(0.9f)
-            setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(id: String?) = mood(FaceView.Mood.SPEAKING)
-                override fun onDone(id: String?) = mood(null)
-                @Deprecated("needed by the base class")
-                override fun onError(id: String?) = mood(null)
-            })
+        voice = Voice(this).apply {
+            onStart = { mood(FaceView.Mood.SPEAKING) }
+            onDone = { mood(null) }
+            warm()
         }
         wake = WakeListener(assets,
             verify = { VoiceMatch.matches(this, it) },
@@ -189,6 +184,7 @@ class MainActivity : Activity() {
         phoneState = detail()
         contactState = detail()
         voiceState = detail()
+        soundState = detail()
         val pack = Uri.parse("package:$packageName")
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -201,6 +197,11 @@ class MainActivity : Activity() {
             addView(row("Hey Breezy in this app", detail("Listens while Breezy is open"), wakeSwitch))
             addView(row("Hey Breezy everywhere", detail("Home screen and other apps"), homeSwitch))
             addView(row("Only my voice", voiceState) { myVoice() })
+            addView(row("Breezy's voice", soundState) {
+                Voice.choose(this@MainActivity, (Voice.chosen(this@MainActivity) + 1) % Voice.names.size)
+                showState()
+                voice?.speak("Hey, I'm Breezy. This is how I sound.")
+            })
             addView(heading("BRAIN"))
             addView(row("On-phone brain", brainState) { brain() })
             addView(heading("ACCESS"))
@@ -250,6 +251,7 @@ class MainActivity : Activity() {
         contactState.text = words(checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED)
         phoneState.text = words(listOf(Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.CALL_PHONE)
             .all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED })
+        soundState.text = "${Voice.names[Voice.chosen(this)]}. Tap to try the next one."
         if (!learning) voiceState.text =
             if (VoiceMatch.enrolled(this)) "On. Tap to turn off." else "Off. Tap and say Hey Breezy 3 times."
     }
@@ -278,7 +280,7 @@ class MainActivity : Activity() {
         Assistant.handle(this, actions, said) { reply ->
             say(reply, false)
             mood(null)
-            voice?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "reply")
+            voice?.speak(reply)
             done(reply)
         }
     }

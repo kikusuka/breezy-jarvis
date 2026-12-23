@@ -15,7 +15,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.view.WindowManager
 
@@ -31,7 +30,7 @@ class WakeService : Service() {
     private lateinit var wake: WakeListener
     private lateinit var bar: ListenBar
     private lateinit var actions: Actions
-    private var voice: TextToSpeech? = null
+    private var voice: Voice? = null
     private var barShown = false
     private var screenOn = true
     private val resumeLater = Runnable { resume() }
@@ -49,7 +48,7 @@ class WakeService : Service() {
         super.onCreate()
         instance = this
         actions = Actions(this) {}
-        voice = TextToSpeech(this) { }.apply { setSpeechRate(0.9f) }
+        voice = Voice(this).apply { warm() }
         wake = WakeListener(assets,
             verify = { VoiceMatch.matches(this, it) },
             onWake = { main.post { show() } },
@@ -57,7 +56,7 @@ class WakeService : Service() {
         Brain.warm(this)
         bar = ListenBar(this, onHeard = { said, done ->
             Assistant.handle(this, actions, said) { reply ->
-                voice?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "reply")
+                voice?.speak(reply)
                 done(reply)
             }
         }, onClosed = { hide() },
