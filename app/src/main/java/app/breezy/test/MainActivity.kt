@@ -74,6 +74,12 @@ class MainActivity : Activity() {
             face.removeCallbacks(resume)
             face.postDelayed(resume, 2500)
             showState()
+        }, onRest = {
+            face.postDelayed(resume, 800)
+        }, onWakeUp = {
+            voice?.stop()
+            face.removeCallbacks(resume)
+            wake.stop()
         })
         actions = Actions(this) {
             requestPermissions(arrayOf(Manifest.permission.ANSWER_PHONE_CALLS), 2)
@@ -324,7 +330,7 @@ class MainActivity : Activity() {
         checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     private fun resumeWake() {
-        if (!wakeOn || learning || bar.isOpen) return
+        if (!wakeOn || learning || (bar.isOpen && !bar.isResting)) return
         if (hasMic()) wake.start()
         else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 3)
     }
@@ -367,7 +373,10 @@ class MainActivity : Activity() {
     }
 
     private fun listen() {
-        if (bar.isOpen) return
+        if (bar.isOpen) {
+            bar.wakeUp()
+            return
+        }
         if (!hasMic()) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 3)
             return

@@ -39,7 +39,7 @@ class WakeService : Service() {
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             screenOn = intent.action == Intent.ACTION_SCREEN_ON
-            if (screenOn) resume() else { bar.close(); pause() }
+            if (screenOn) resume() else { bar.rest(); pause() }
         }
     }
 
@@ -60,7 +60,9 @@ class WakeService : Service() {
                 voice?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "reply")
                 done(reply)
             }
-        }, onClosed = { hide() })
+        }, onClosed = { hide() },
+            onRest = { main.postDelayed(resumeLater, 800) },
+            onWakeUp = { pause() })
         registerReceiver(screen, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -109,7 +111,7 @@ class WakeService : Service() {
         getSystemService(NotificationManager::class.java).notify(1, note(text))
 
     fun resume() {
-        if (!appVisible && screenOn && !barShown) wake.start()
+        if (!appVisible && screenOn && (!barShown || bar.isResting)) wake.start()
     }
 
     fun pause() {
@@ -118,7 +120,12 @@ class WakeService : Service() {
     }
 
     private fun show() {
-        if (barShown || appVisible || !screenOn) return
+        if (appVisible || !screenOn) return
+        if (barShown) {
+            voice?.stop()
+            bar.wakeUp()
+            return
+        }
         wake.stop()
         voice?.stop()
         val params = WindowManager.LayoutParams(

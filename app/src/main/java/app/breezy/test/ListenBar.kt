@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -13,12 +14,20 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** Breezy's own bottom bar, shown instead of the system speech popup. */
+/**
+ * Breezy's own bottom bar. It listens until nothing has happened for 3 minutes, then rests:
+ * still on screen, but small and with the speech service off. Only the X or "bye" closes it.
+ */
 class ListenBar(
     context: Context,
     private val onHeard: (String, (String?) -> Unit) -> Unit,
-    private val onClosed: () -> Unit
+    private val onClosed: () -> Unit,
+    /** The bar stopped listening, so the wake word can take the mic. */
+    private val onRest: () -> Unit,
+    /** The bar wants the mic back. */
+    private val onWakeUp: () -> Unit
 ) : LinearLayout(context) {
+    private val idleAfter = 3 * 60 * 1000L
     private val face = FaceView(context)
     private val words = TextView(context).apply {
         textSize = 19f
@@ -26,20 +35,21 @@ class ListenBar(
         setTextColor(Style.TEXT)
     }
     private var recognizer: SpeechRecognizer? = null
-
-    private val closeLater = Runnable { close() }
-
-    private var followUp = false
     private var hints = ArrayList<String>()
-    private val listenAgain = Runnable { if (isOpen) listen() }
+    private var lastActive = 0L
+    private val listenAgain = Runnable { if (isOpen && !isResting) listen() }
+    private val restLater = Runnable { rest() }
+    private val closeLater = Runnable { close() }
     private val leaves = Regex("^(Opening |Calling |Here's |Message to )|tap save\\.$")
     private val goodbye = Regex("^(stop|bye|goodbye|thanks|thank you|that's all|close)( breezy)?$", RegexOption.IGNORE_CASE)
 
     val isOpen get() = visibility == View.VISIBLE
+    var isResting = false
+        private set
 
     init {
         orientation = VERTICAL
-        setPadding(context.dp(24), context.dp(16), context.dp(24), context.dp(36))
+        setPadding(context.dp(24), context.dp(4), context.dp(24), context.dp(28))
         val r = context.dp(32).toFloat()
         background = GradientDrawable().apply {
             setColor(Style.SURFACE)
@@ -47,10 +57,17 @@ class ListenBar(
             setStroke(context.dp(1), 0x556EDCE2)
         }
         elevation = 24f
+        val cross = context.label("\u2715", 18f, Style.MUTED).apply {
+            gravity = Gravity.END
+            contentDescription = "Close"
+            setPadding(context.dp(24), context.dp(10), 0, context.dp(2))
+            setOnClickListener { close() }
+        }
+        addView(cross, LayoutParams(-2, -2).apply { gravity = Gravity.END })
         addView(face, LayoutParams(-1, context.dp(110)))
         addView(words, LayoutParams(-1, -2))
         visibility = View.GONE
-        setOnClickListener { close() }
+        setOnClickListener { if (isResting) wakeUp() }
     }
 
     /** hints: words the recognizer should expect, such as app names. */
@@ -62,15 +79,51 @@ class ListenBar(
             return
         }
         this.hints = hints
-        followUp = false
-        slideUp()
+        visibility = View.VISIBLE
+        translationY = context.dp(220).toFloat()
+        animate().translationY(0f).setDuration(220).start()
+        start()
+    }
+
+    /** Back from resting. */
+    fun wakeUp() {
+        if (!isOpen || !isResting) return
+        onWakeUp()
+        start()
+    }
+
+    private fun start() {
+        isResting = false
+        lastActive = SystemClock.elapsedRealtime()
+        size(110)
         words.text = "Listening..."
         listen()
     }
 
-    private fun listen() {
-        removeCallbacks(closeLater)
+    private fun size(faceHeight: Int) {
+        face.layoutParams = face.layoutParams.apply { height = context.dp(faceHeight) }
+    }
+
+    fun rest() {
+        if (!isOpen || isResting) return
+        isResting = true
+        stopListening()
+        face.level = 0f
+        face.mood = FaceView.Mood.IDLE
+        size(52)
+        words.text = "Say \"Hey Breezy\" or tap me"
+        onRest()
+    }
+
+    private fun stopListening() {
+        removeCallbacks(listenAgain)
+        removeCallbacks(restLater)
         recognizer?.destroy()
+        recognizer = null
+    }
+
+    private fun listen() {
+        stopListening()
         face.mood = FaceView.Mood.LISTENING
         val ask = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -79,34 +132,31 @@ class ListenBar(
         recognizer = SpeechRecognizer.createSpeechRecognizer(context).apply {
             setRecognitionListener(object : RecognitionListener {
                 override fun onPartialResults(partialResults: Bundle?) {
-                    first(partialResults)?.let { words.text = it }
+                    first(partialResults)?.let {
+                        words.text = it
+                        lastActive = SystemClock.elapsedRealtime()
+                    }
                 }
                 override fun onResults(results: Bundle?) {
                     val said = first(results)
-                    if (said == null || goodbye.matches(said.trim())) { close(); return }
+                    if (said == null) { silence(); return }
+                    if (goodbye.matches(said.trim())) { close(); return }
+                    lastActive = SystemClock.elapsedRealtime()
                     words.text = "Thinking..."
                     face.mood = FaceView.Mood.THINKING
                     onHeard(said) { reply ->
-                        if (isOpen) {
-                            if (reply == null) close()
-                            else {
-                                words.text = reply
-                                face.mood = FaceView.Mood.SPEAKING
-                                removeCallbacks(closeLater)
-                                // Time for the reply to be spoken before the mic opens again
-                                val talking = 900L + reply.length * 70L
-                                followUp = true
-                                if (leaves.containsMatchIn(reply)) postDelayed(closeLater, talking + 800)
-                                else postDelayed(listenAgain, talking)
-                            }
-                        }
+                        if (!isOpen || isResting) return@onHeard
+                        if (reply == null) { rest(); return@onHeard }
+                        words.text = reply
+                        face.mood = FaceView.Mood.SPEAKING
+                        // Time for the reply to be spoken before the mic opens again
+                        val talking = 900L + reply.length * 70L
+                        lastActive = SystemClock.elapsedRealtime() + talking
+                        postDelayed(if (leaves.containsMatchIn(reply)) restLater else listenAgain, talking)
                     }
                 }
                 override fun onError(error: Int) {
-                    face.mood = FaceView.Mood.IDLE
-                    // Silence after an answer just means you're done
-                    if (!followUp) words.text = "I didn't catch that. (code $error)"
-                    postDelayed(closeLater, if (followUp) 1500L else 2500L)
+                    if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) rest() else silence()
                 }
                 override fun onReadyForSpeech(params: Bundle?) {}
                 override fun onBeginningOfSpeech() {}
@@ -119,10 +169,10 @@ class ListenBar(
         }
     }
 
-    private fun slideUp() {
-        visibility = View.VISIBLE
-        translationY = context.dp(220).toFloat()
-        animate().translationY(0f).setDuration(220).start()
+    /** Nothing was said. Keep listening until 3 quiet minutes have passed. */
+    private fun silence() {
+        if (SystemClock.elapsedRealtime() - lastActive >= idleAfter) rest()
+        else postDelayed(listenAgain, 500)
     }
 
     private fun first(results: Bundle?) =
@@ -131,9 +181,8 @@ class ListenBar(
     fun close() {
         if (!isOpen) return
         removeCallbacks(closeLater)
-        removeCallbacks(listenAgain)
-        recognizer?.destroy()
-        recognizer = null
+        stopListening()
+        isResting = false
         face.level = 0f
         visibility = View.GONE
         onClosed()
