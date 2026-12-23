@@ -30,6 +30,8 @@ jobs:
           cp $name/decoder-$part.onnx app/src/main/assets/kws/decoder.onnx
           cp $name/joiner-$part.int8.onnx app/src/main/assets/kws/joiner.onnx
           cp $name/tokens.txt app/src/main/assets/kws/tokens.txt
+          mkdir -p app/src/main/assets/spk
+          curl -sSfL -o app/src/main/assets/spk/model.onnx $base/speaker-recongition-models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx
       - run: gradle :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:

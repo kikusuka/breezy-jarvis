@@ -44,6 +44,8 @@ class MainActivity : Activity() {
     private lateinit var overlayState: TextView
     private lateinit var phoneState: TextView
     private lateinit var contactState: TextView
+    private lateinit var voiceState: TextView
+    private var learning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,6 +61,7 @@ class MainActivity : Activity() {
             })
         }
         wake = WakeListener(assets,
+            verify = { VoiceMatch.matches(this, it) },
             onWake = { runOnUiThread { listen() } },
             onError = { why -> runOnUiThread {
                 wake.stop()
@@ -179,6 +182,7 @@ class MainActivity : Activity() {
         overlayState = detail()
         phoneState = detail()
         contactState = detail()
+        voiceState = detail()
         val pack = Uri.parse("package:$packageName")
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -190,6 +194,7 @@ class MainActivity : Activity() {
             addView(heading("LISTENING"))
             addView(row("Hey Breezy in this app", detail("Listens while Breezy is open"), wakeSwitch))
             addView(row("Hey Breezy everywhere", detail("Home screen and other apps"), homeSwitch))
+            addView(row("Only my voice", voiceState) { myVoice() })
             addView(heading("BRAIN"))
             addView(row("On-phone brain", brainState) { brain() })
             addView(heading("ACCESS"))
@@ -202,8 +207,8 @@ class MainActivity : Activity() {
             addView(row("Screen brightness", brightState) {
                 startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, pack))
             })
-            addView(row("Ending calls", phoneState) {
-                requestPermissions(arrayOf(Manifest.permission.ANSWER_PHONE_CALLS), 2)
+            addView(row("Making and ending calls", phoneState) {
+                requestPermissions(arrayOf(Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.CALL_PHONE), 2)
             })
             addView(row("Contacts, for calls and messages", contactState) {
                 requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 5)
@@ -237,7 +242,10 @@ class MainActivity : Activity() {
         dndState.text = words(getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted)
         brightState.text = words(Settings.System.canWrite(this))
         contactState.text = words(checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED)
-        phoneState.text = words(checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED)
+        phoneState.text = words(listOf(Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.CALL_PHONE)
+            .all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED })
+        if (!learning) voiceState.text =
+            if (VoiceMatch.enrolled(this)) "On. Tap to turn off." else "Off. Tap and say Hey Breezy 3 times."
     }
 
     /** null means go back to resting. */
@@ -287,11 +295,36 @@ class MainActivity : Activity() {
         showBrain()
     }
 
+    private fun myVoice() {
+        if (learning) return
+        if (VoiceMatch.enrolled(this)) {
+            VoiceMatch.forget(this)
+            showState()
+            return
+        }
+        if (!hasMic()) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 3)
+            return
+        }
+        learning = true
+        face.removeCallbacks(resume)
+        wake.stop()
+        Thread {
+            val problem = VoiceMatch.enroll(this) { words -> runOnUiThread { voiceState.text = words } }
+            runOnUiThread {
+                learning = false
+                showState()
+                if (problem != null) voiceState.text = problem
+                resumeWake()
+            }
+        }.start()
+    }
+
     private fun hasMic() =
         checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     private fun resumeWake() {
-        if (!wakeOn || bar.isOpen) return
+        if (!wakeOn || learning || bar.isOpen) return
         if (hasMic()) wake.start()
         else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 3)
     }

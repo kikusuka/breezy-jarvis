@@ -15,7 +15,8 @@ import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 class WakeListener(
     private val assets: AssetManager,
     private val onWake: () -> Unit,
-    private val onError: (String) -> Unit
+    private val onError: (String) -> Unit,
+    private val verify: (FloatArray) -> Boolean = { true }
 ) {
     private var spotter: KeywordSpotter? = null
     private var worker: Thread? = null
@@ -67,14 +68,19 @@ class WakeListener(
             mic.startRecording()
             val buffer = ShortArray(1600)
             var heard = false
+            // The last 2.5 seconds, kept in memory only, to check whose voice it was
+            val recent = FloatArray(40000)
+            var at = 0
             while (running && !heard) {
                 val n = mic.read(buffer, 0, buffer.size)
                 if (n < 0) throw IllegalStateException("mic read failed ($n)")
-                stream.acceptWaveform(FloatArray(n) { buffer[it] / 32768f }, 16000)
+                val chunk = FloatArray(n) { buffer[it] / 32768f }
+                for (x in chunk) { recent[at] = x; at = (at + 1) % recent.size }
+                stream.acceptWaveform(chunk, 16000)
                 while (kws.isReady(stream)) {
                     kws.decode(stream)
                     if (kws.getResult(stream).keyword.isNotBlank()) {
-                        heard = true
+                        heard = verify(FloatArray(recent.size) { recent[(at + it) % recent.size] })
                         kws.reset(stream)
                         break
                     }

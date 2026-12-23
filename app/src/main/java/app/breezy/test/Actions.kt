@@ -40,7 +40,7 @@ class Actions(private val context: Context, private val askPhoneAccess: () -> Un
             is Command.Open -> open(command.app)
             is Command.Ask -> command.question
             Command.EndCall -> endCall()
-            is Command.Call -> call(command.name)
+            is Command.Call -> call(command.name, command.direct)
             is Command.Message -> message(command.name, command.text)
             is Command.Event -> event(command)
             Command.Unknown -> "I don't know that one yet."
@@ -134,42 +134,68 @@ class Actions(private val context: Context, private val askPhoneAccess: () -> Un
         return "Opening ${match.first}."
     }
 
-    /** Returns the saved name and number, or a sentence explaining why not. */
-    private fun lookUp(wanted: String): Pair<Pair<String, String>?, String> {
-        if (wanted.matches(Regex("[+\\d][\\d ]{2,}"))) return (wanted to wanted) to ""
+    private data class Number(val person: String, val number: String, val label: String)
+    private class Waiting(val options: List<Number>, val then: (Number) -> String) {
+        val since = System.currentTimeMillis()
+    }
+    private companion object { var waiting: Waiting? = null }
+
+    /** Handles the reply to "which number?". Returns null if this wasn't an answer to it. */
+    fun answer(said: String): String? {
+        val w = waiting ?: return null
+        waiting = null
+        if (System.currentTimeMillis() - w.since > 60_000) return null
+        if (Regex("\\b(cancel|never mind|nevermind|no|stop)\\b").containsMatchIn(said.lowercase())) return "Okay, cancelled."
+        val i = pickOption(said, w.options.map { it.label }, w.options.map { it.number }) ?: return null
+        return try { w.then(w.options[i]) } catch (e: Exception) { "That didn't work: ${e.message}" }
+    }
+
+    /** Finds the number and does `then` with it, asking first if there is more than one. */
+    private fun withNumber(wanted: String, then: (Number) -> String): String {
+        waiting = null
+        if (wanted.matches(Regex("[+\\d][\\d ]{2,}"))) return then(Number(wanted, wanted, ""))
         if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-            return null to "I need contacts access. Allow it in Breezy's settings, then ask again."
+            return "I need contacts access. Allow it in Breezy's settings, then ask again."
         }
-        val phone = ContactsContract.CommonDataKinds.Phone.CONTENT_URI
-        val found = mutableListOf<Pair<String, String>>()
-        context.contentResolver.query(phone, arrayOf(
-            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-            ContactsContract.CommonDataKinds.Phone.NUMBER
-        ), null, null, null)?.use {
-            while (it.moveToNext()) found.add((it.getString(0) ?: continue) to (it.getString(1) ?: continue))
+        val kinds = ContactsContract.CommonDataKinds.Phone
+        val found = mutableListOf<Number>()
+        context.contentResolver.query(kinds.CONTENT_URI,
+            arrayOf(kinds.DISPLAY_NAME, kinds.NUMBER, kinds.TYPE, kinds.LABEL), null, null, null)?.use {
+            while (it.moveToNext()) {
+                val label = kinds.getTypeLabel(context.resources, it.getInt(2), it.getString(3)).toString()
+                found.add(Number(it.getString(0) ?: continue, it.getString(1) ?: continue, label))
+            }
         }
-        val exact = found.filter { it.first.equals(wanted, true) }
-        val close = exact.ifEmpty { found.filter { c -> c.first.split(" ").any { it.equals(wanted, true) } } }
-        val names = close.map { it.first }.distinct()
-        return when (names.size) {
-            0 -> null to "I couldn't find $wanted in your contacts."
-            1 -> close.first() to ""
-            else -> null to "Which one: ${names.take(3).joinToString(", ")}? Say the full name."
+        val exact = found.filter { it.person.equals(wanted, true) }
+        val close = exact.ifEmpty { found.filter { c -> c.person.split(" ").any { it.equals(wanted, true) } } }
+        val names = close.map { it.person }.distinct()
+        if (names.isEmpty()) return "I couldn't find $wanted in your contacts."
+        if (names.size > 1) return "Which one: ${names.take(3).joinToString(", ")}? Say the full name."
+        // The same number is often saved twice with different spacing
+        val numbers = close.distinctBy { it.number.filter { c -> c.isDigit() }.takeLast(10) }.take(3)
+        if (numbers.size == 1) return then(numbers[0])
+        waiting = Waiting(numbers, then)
+        val order = listOf("First", "Second", "Third")
+        val list = numbers.mapIndexed { i, n ->
+            "${order[i]}, ${n.label} ending ${n.number.filter { it.isDigit() }.takeLast(4)}"
+        }.joinToString(". ")
+        return "${names[0]} has ${numbers.size} numbers. $list. Which one?"
+    }
+
+    private fun call(name: String, direct: Boolean) = withNumber(name) { n ->
+        val uri = Uri.fromParts("tel", n.number, null)
+        if (direct && context.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
+            launch(Intent(Intent.ACTION_CALL, uri))
+            "Calling ${n.person}."
+        } else {
+            launch(Intent(Intent.ACTION_DIAL, uri))
+            "Here's ${n.person}. Tap call when you're ready."
         }
     }
 
-    private fun call(name: String): String {
-        val (person, problem) = lookUp(name)
-        if (person == null) return problem
-        launch(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", person.second, null)))
-        return "Here's ${person.first}. Tap call when you're ready."
-    }
-
-    private fun message(name: String, text: String): String {
-        val (person, problem) = lookUp(name)
-        if (person == null) return problem
-        launch(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", person.second, null)).putExtra("sms_body", text))
-        return "Message to ${person.first} is ready. Check it and tap send."
+    private fun message(name: String, text: String) = withNumber(name) { n ->
+        launch(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", n.number, null)).putExtra("sms_body", text))
+        "Message to ${n.person} is ready. Check it and tap send."
     }
 
     private fun event(e: Command.Event): String {

@@ -51,6 +51,7 @@ class WakeService : Service() {
         actions = Actions(this) {}
         voice = TextToSpeech(this) { }.apply { setSpeechRate(0.9f) }
         wake = WakeListener(assets,
+            verify = { VoiceMatch.matches(this, it) },
             onWake = { main.post { show() } },
             onError = { why -> main.post { wake.stop(); notify("Wake word stopped: $why") } })
         Brain.warm(this)

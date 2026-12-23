@@ -5,6 +5,7 @@ import android.content.Context
 /** Obvious commands run instantly by the rules. Everything else goes to the brain. */
 object Assistant {
     fun handle(context: Context, actions: Actions, said: String, reply: (String) -> Unit) {
+        actions.answer(said)?.let { reply(it); return }
         val quick = parse(said)
         if (quick != Command.Unknown) {
             reply(actions.run(quick))

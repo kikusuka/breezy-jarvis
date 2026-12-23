@@ -68,7 +68,7 @@ fun decide(said: String, output: String): Decision {
         }
         // The name has to be one you actually said
         "call" -> json.optString("name").trim().lowercase()
-            .takeIf { it.isNotEmpty() && said.lowercase().contains(it) }?.let { Command.Call(it) }
+            .takeIf { it.isNotEmpty() && said.lowercase().contains(it) }?.let { Command.Call(it, direct = false) }
         "message" -> json.optString("name").trim().lowercase()
             .takeIf { it.isNotEmpty() && said.lowercase().contains(it) }
             ?.let { Command.Message(it, json.optString("text").trim()) }

@@ -29,6 +29,12 @@ class ListenBar(
 
     private val closeLater = Runnable { close() }
 
+    private var followUp = false
+    private var hints = ArrayList<String>()
+    private val listenAgain = Runnable { if (isOpen) listen() }
+    private val leaves = Regex("^(Opening |Calling |Here's |Message to )|tap save\\.$")
+    private val goodbye = Regex("^(stop|bye|goodbye|thanks|thank you|that's all|close)( breezy)?$", RegexOption.IGNORE_CASE)
+
     val isOpen get() = visibility == View.VISIBLE
 
     init {
@@ -55,8 +61,16 @@ class ListenBar(
             postDelayed(closeLater, 2000)
             return
         }
+        this.hints = hints
+        followUp = false
         slideUp()
         words.text = "Listening..."
+        listen()
+    }
+
+    private fun listen() {
+        removeCallbacks(closeLater)
+        recognizer?.destroy()
         face.mood = FaceView.Mood.LISTENING
         val ask = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -69,7 +83,7 @@ class ListenBar(
                 }
                 override fun onResults(results: Bundle?) {
                     val said = first(results)
-                    if (said == null) { close(); return }
+                    if (said == null || goodbye.matches(said.trim())) { close(); return }
                     words.text = "Thinking..."
                     face.mood = FaceView.Mood.THINKING
                     onHeard(said) { reply ->
@@ -79,15 +93,20 @@ class ListenBar(
                                 words.text = reply
                                 face.mood = FaceView.Mood.SPEAKING
                                 removeCallbacks(closeLater)
-                                postDelayed(closeLater, 2500L + reply.length * 25L)
+                                // Time for the reply to be spoken before the mic opens again
+                                val talking = 900L + reply.length * 70L
+                                followUp = true
+                                if (leaves.containsMatchIn(reply)) postDelayed(closeLater, talking + 800)
+                                else postDelayed(listenAgain, talking)
                             }
                         }
                     }
                 }
                 override fun onError(error: Int) {
                     face.mood = FaceView.Mood.IDLE
-                    words.text = "I didn't catch that. (code $error)"
-                    postDelayed(closeLater, 1800)
+                    // Silence after an answer just means you're done
+                    if (!followUp) words.text = "I didn't catch that. (code $error)"
+                    postDelayed(closeLater, if (followUp) 1500L else 2500L)
                 }
                 override fun onReadyForSpeech(params: Bundle?) {}
                 override fun onBeginningOfSpeech() {}
@@ -112,6 +131,7 @@ class ListenBar(
     fun close() {
         if (!isOpen) return
         removeCallbacks(closeLater)
+        removeCallbacks(listenAgain)
         recognizer?.destroy()
         recognizer = null
         face.level = 0f

@@ -11,7 +11,8 @@ sealed interface Command {
     data class Open(val app: String) : Command
     data class Ask(val question: String) : Command
     object EndCall : Command
-    data class Call(val name: String) : Command
+    /** direct is false when the model suggested it, so you still press call yourself. */
+    data class Call(val name: String, val direct: Boolean = true) : Command
     data class Message(val name: String, val text: String) : Command
     /** weekday: 1 Sunday to 7 Saturday. daysAhead is used when no weekday was named. */
     data class Event(val title: String, val weekday: Int?, val daysAhead: Int, val hour: Int?, val minute: Int) : Command
@@ -131,4 +132,21 @@ private fun parseEvent(t: String): Command? {
         rest.ifEmpty { "Reminder" }, day?.let { days.indexOf(it) + 1 }?.takeIf { it > 0 },
         if (day == "tomorrow") 1 else 0, hour, minute
     )
+}
+
+/** Which of the offered numbers was meant. Returns its index, or null. */
+fun pickOption(input: String, labels: List<String>, numbers: List<String>): Int? {
+    val t = input.lowercase()
+    val choice = when {
+        has(t, "third|3rd|3") -> 2
+        has(t, "second|2nd|2|two") -> 1
+        has(t, "first|1st|1|one") -> 0
+        else -> null
+    }
+    if (choice != null && choice < numbers.size) return choice
+    val byLabel = labels.indices.filter { has(t, Regex.escape(labels[it].lowercase())) }
+    if (byLabel.size == 1) return byLabel[0]
+    val typed = t.filter { it.isDigit() }
+    if (typed.length >= 3) return numbers.indices.singleOrNull { numbers[it].filter { c -> c.isDigit() }.endsWith(typed) }
+    return null
 }
