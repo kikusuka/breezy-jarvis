@@ -43,7 +43,6 @@ class MainActivity : Activity() {
     private lateinit var phoneState: TextView
     private lateinit var contactState: TextView
     private lateinit var voiceState: TextView
-    private lateinit var soundState: TextView
     private var learning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -184,7 +183,6 @@ class MainActivity : Activity() {
         phoneState = detail()
         contactState = detail()
         voiceState = detail()
-        soundState = detail()
         val pack = Uri.parse("package:$packageName")
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -197,11 +195,6 @@ class MainActivity : Activity() {
             addView(row("Hey Breezy in this app", detail("Listens while Breezy is open"), wakeSwitch))
             addView(row("Hey Breezy everywhere", detail("Home screen and other apps"), homeSwitch))
             addView(row("Only my voice", voiceState) { myVoice() })
-            addView(row("Breezy's voice", soundState) {
-                Voice.choose(this@MainActivity, (Voice.chosen(this@MainActivity) + 1) % Voice.names.size)
-                showState()
-                voice?.speak("Hey, I'm Breezy. This is how I sound.")
-            })
             addView(heading("BRAIN"))
             addView(row("On-phone brain", brainState) { brain() })
             addView(heading("ACCESS"))
@@ -220,6 +213,8 @@ class MainActivity : Activity() {
             addView(row("Contacts, for calls and messages", contactState) {
                 requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 5)
             })
+            addView(heading("CREDITS"))
+            addView(detail("Voice: \"Jenny\" (Dioco Jenny TTS dataset), run with Piper and sherpa-onnx."))
             addView(heading("PRIVACY"))
             addView(detail("Actions and the brain run on this phone. Speech is turned into text by your phone's speech service, which may use the internet."))
         }
@@ -251,7 +246,6 @@ class MainActivity : Activity() {
         contactState.text = words(checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED)
         phoneState.text = words(listOf(Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.CALL_PHONE)
             .all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED })
-        soundState.text = "${Voice.names[Voice.chosen(this)]}. Tap to try the next one."
         if (!learning) voiceState.text =
             if (VoiceMatch.enrolled(this)) "On. Tap to turn off." else "Off. Tap and say Hey Breezy 3 times."
     }

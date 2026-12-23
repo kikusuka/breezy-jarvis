@@ -32,10 +32,10 @@ jobs:
           cp $name/tokens.txt app/src/main/assets/kws/tokens.txt
           mkdir -p app/src/main/assets/spk
           curl -sSfL -o app/src/main/assets/spk/model.onnx $base/speaker-recongition-models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx
-          voice=vits-piper-en_US-libritts_r-medium
+          voice=vits-piper-en_GB-jenny_dioco-medium
           curl -sSfL $base/tts-models/$voice.tar.bz2 | tar xj
           mkdir -p app/src/main/assets/tts
-          cp $voice/en_US-libritts_r-medium.onnx app/src/main/assets/tts/voice.onnx
+          cp $voice/en_GB-jenny_dioco-medium.onnx app/src/main/assets/tts/voice.onnx
           cp $voice/tokens.txt $voice/MODEL_CARD app/src/main/assets/tts/
           cp -r $voice/espeak-ng-data app/src/main/assets/tts/
       - run: gradle :app:assembleDebug

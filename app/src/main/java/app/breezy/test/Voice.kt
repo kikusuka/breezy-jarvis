@@ -17,7 +17,7 @@ import java.io.File
 import java.util.concurrent.Executors
 
 /**
- * Breezy's own voice, made on the phone (Piper libritts_r, trained on CC BY 4.0 recordings).
+ * Breezy's own voice, made on the phone (Piper, "Jenny" voice from the Dioco Jenny dataset).
  * If it cannot run, the phone's normal voice is used instead.
  */
 class Voice(context: Context) {
@@ -25,17 +25,9 @@ class Voice(context: Context) {
         /** True while Breezy is talking, so the mic can wait. */
         @Volatile var busy = false
             private set
-        val names = listOf("Voice A", "Voice B", "Voice C", "Voice D")
-        private val speakers = intArrayOf(63, 270, 297, 135)
         private var engine: OfflineTts? = null
         private val worker = Executors.newSingleThreadExecutor()
         @Volatile private var turn = 0
-
-        fun chosen(context: Context) =
-            context.getSharedPreferences("breezy", Context.MODE_PRIVATE).getInt("voice", 0)
-
-        fun choose(context: Context, index: Int) =
-            context.getSharedPreferences("breezy", Context.MODE_PRIVATE).edit().putInt("voice", index).apply()
     }
 
     private val app = context.applicationContext
@@ -69,7 +61,8 @@ class Voice(context: Context) {
 
     private fun load(): OfflineTts {
         engine?.let { return it }
-        val folder = File(app.filesDir, "tts")
+        val folder = File(app.filesDir, "tts-jenny")
+        File(app.filesDir, "tts").deleteRecursively() // the earlier voice
         val done = File(folder, "complete")
         if (!done.exists()) {
             unpack(app.assets, "tts", folder)
@@ -98,7 +91,7 @@ class Voice(context: Context) {
                 val parts = text.split(Regex("(?<=[.?!])\\s+")).filter { it.isNotBlank() }
                 for (part in parts) {
                     if (mine != turn) return@execute
-                    val audio = tts.generate(part, speakers[chosen(app)], 0.95f)
+                    val audio = tts.generate(part, 0, 0.95f)
                     if (mine != turn) return@execute
                     begin()
                     play(audio.samples, audio.sampleRate, mine)
