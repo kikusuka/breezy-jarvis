@@ -78,7 +78,7 @@ class ListenBar(
 
     /** hints: words the recognizer should expect, such as app names. */
     fun open(hints: ArrayList<String>) {
-        if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+        if (!Ears.inUse(context) && !SpeechRecognizer.isRecognitionAvailable(context)) {
             words.text = "No speech recognition on this phone."
             visibility = View.VISIBLE
             postDelayed(closeLater, 2000)
@@ -124,6 +124,7 @@ class ListenBar(
     private fun stopListening() {
         removeCallbacks(listenAgain)
         removeCallbacks(restLater)
+        Ears.stop()
         recognizer?.destroy()
         recognizer = null
     }
@@ -131,6 +132,14 @@ class ListenBar(
     private fun listen() {
         stopListening()
         face.mood = FaceView.Mood.LISTENING
+        if (Ears.inUse(context)) {
+            Ears.listen(context,
+                onLevel = { face.level = it },
+                onHeardEnd = { face.mood = FaceView.Mood.THINKING },
+                onResult = { heard(it) },
+                onError = { words.text = it; rest() })
+            return
+        }
         val ask = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
@@ -143,24 +152,7 @@ class ListenBar(
                         lastActive = SystemClock.elapsedRealtime()
                     }
                 }
-                override fun onResults(results: Bundle?) {
-                    val said = first(results)
-                    if (said == null) { silence(); return }
-                    if (goodbye.matches(said.trim())) { close(); return }
-                    lastActive = SystemClock.elapsedRealtime()
-                    words.text = "Thinking..."
-                    face.mood = FaceView.Mood.THINKING
-                    onHeard(said) { reply ->
-                        if (!isOpen || isResting) return@onHeard
-                        if (reply == null) { rest(); return@onHeard }
-                        words.text = reply
-                        face.mood = FaceView.Mood.SPEAKING
-                        // Time for the reply to be spoken before the mic opens again
-                        val talking = 900L + reply.length * 40L
-                        lastActive = SystemClock.elapsedRealtime() + talking
-                        postDelayed(if (leaves.containsMatchIn(reply)) restLater else listenAgain, talking)
-                    }
-                }
+                override fun onResults(results: Bundle?) = heard(first(results))
                 override fun onError(error: Int) {
                     if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) rest() else silence()
                 }
@@ -172,6 +164,24 @@ class ListenBar(
                 override fun onEvent(eventType: Int, params: Bundle?) {}
             })
             startListening(ask)
+        }
+    }
+
+    private fun heard(said: String?) {
+        if (said == null) { silence(); return }
+        if (goodbye.matches(said.trim())) { close(); return }
+        lastActive = SystemClock.elapsedRealtime()
+        words.text = "Thinking..."
+        face.mood = FaceView.Mood.THINKING
+        onHeard(said) { reply ->
+            if (!isOpen || isResting) return@onHeard
+            if (reply == null) { rest(); return@onHeard }
+            words.text = reply
+            face.mood = FaceView.Mood.SPEAKING
+            // Time for the reply to be spoken before the mic opens again
+            val talking = 900L + reply.length * 40L
+            lastActive = SystemClock.elapsedRealtime() + talking
+            postDelayed(if (leaves.containsMatchIn(reply)) restLater else listenAgain, talking)
         }
     }
 

@@ -38,6 +38,8 @@ jobs:
           cp $voice/en_GB-jenny_dioco-medium.onnx app/src/main/assets/tts/voice.onnx
           cp $voice/tokens.txt $voice/MODEL_CARD app/src/main/assets/tts/
           cp -r $voice/espeak-ng-data app/src/main/assets/tts/
+          mkdir -p app/src/main/assets/vad
+          curl -sSfL -o app/src/main/assets/vad/silero_vad.onnx $base/asr-models/silero_vad.onnx
       - run: gradle :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:

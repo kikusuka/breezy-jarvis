@@ -150,3 +150,31 @@ fun pickOption(input: String, labels: List<String>, numbers: List<String>): Int?
     if (typed.length >= 3) return numbers.indices.singleOrNull { numbers[it].filter { c -> c.isDigit() }.endsWith(typed) }
     return null
 }
+
+private val ones = listOf("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+    "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen")
+private val tens = listOf("twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety")
+
+/** Turns what the speech model writes ("Set it to thirty.") into what the rules expect. */
+fun tidy(heard: String): String {
+    var t = heard.trim()
+        .replace(Regex("[!?,;]|\\.(?!\\d)"), " ")
+        .replace(Regex("(\\d)\\.(\\d{2})"), "$1:$2")
+        .replace(Regex("(?i)(\\d)(am|pm)\\b"), "$1 $2")
+        .replace(Regex("(?i)\\bd ?and ?d\\b|\\bd n d\\b"), "dnd")
+        .replace(Regex("\\s+"), " ").trim()
+    val tensPattern = tens.joinToString("|")
+    val units = ones.subList(1, 10).joinToString("|")
+    t = Regex("(?i)\\b($tensPattern)(?:[ -]($units))?\\b").replace(t) { m ->
+        val ten = (tens.indexOf(m.groupValues[1].lowercase()) + 2) * 10
+        (ten + ones.indexOf(m.groupValues[2].lowercase()).coerceAtLeast(0)).toString()
+    }
+    // "one" is left alone on its own, so "the second one" still reads naturally
+    t = Regex("(?i)\\b(${ones.drop(2).reversed().joinToString("|")})\\b").replace(t) {
+        ones.indexOf(it.value.lowercase()).toString()
+    }
+    // "7 30 a m" means 7:30 am
+    t = t.replace(Regex("(?i)\\b([ap]) m\\b"), "$1m")
+        .replace(Regex("(?i)\\b(\\d{1,2}) (\\d{2}) ?(am|pm)\\b"), "$1:$2 $3")
+    return t.replace(Regex("(?i)\\bhundred percent\\b|\\ba hundred\\b|\\bone hundred\\b"), "100")
+}

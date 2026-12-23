@@ -54,6 +54,7 @@ class WakeService : Service() {
             onWake = { main.post { show() } },
             onError = { why -> main.post { wake.stop(); notify("Wake word stopped: $why") } })
         Brain.warm(this)
+        Ears.warm(this)
         bar = ListenBar(this, onHeard = { said, done ->
             Assistant.handle(this, actions, said) { reply ->
                 voice?.speak(reply)

@@ -43,6 +43,7 @@ class MainActivity : Activity() {
     private lateinit var phoneState: TextView
     private lateinit var contactState: TextView
     private lateinit var voiceState: TextView
+    private lateinit var earsState: TextView
     private var learning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -183,6 +184,7 @@ class MainActivity : Activity() {
         phoneState = detail()
         contactState = detail()
         voiceState = detail()
+        earsState = detail()
         val pack = Uri.parse("package:$packageName")
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -195,6 +197,7 @@ class MainActivity : Activity() {
             addView(row("Hey Breezy in this app", detail("Listens while Breezy is open"), wakeSwitch))
             addView(row("Hey Breezy everywhere", detail("Home screen and other apps"), homeSwitch))
             addView(row("Only my voice", voiceState) { myVoice() })
+            addView(row("Offline hearing", earsState) { ears() })
             addView(heading("BRAIN"))
             addView(row("On-phone brain", brainState) { brain() })
             addView(heading("ACCESS"))
@@ -214,9 +217,9 @@ class MainActivity : Activity() {
                 requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 5)
             })
             addView(heading("CREDITS"))
-            addView(detail("Voice: \"Jenny\" (Dioco Jenny TTS dataset), run with Piper and sherpa-onnx."))
+            addView(detail("Voice: \"Jenny\" (Dioco Jenny TTS dataset), run with Piper and sherpa-onnx. Speech recognition: NVIDIA Parakeet TDT 0.6B v2 (CC BY 4.0) and Silero VAD."))
             addView(heading("PRIVACY"))
-            addView(detail("Actions and the brain run on this phone. Speech is turned into text by your phone's speech service, which may use the internet."))
+            addView(detail("Actions and the brain run on this phone. With Offline hearing on, your voice never leaves it. With Google, it may."))
         }
         return ScrollView(this).apply {
             setBackgroundColor(Style.BG)
@@ -246,6 +249,7 @@ class MainActivity : Activity() {
         contactState.text = words(checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED)
         phoneState.text = words(listOf(Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.CALL_PHONE)
             .all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED })
+        showEars()
         if (!learning) voiceState.text =
             if (VoiceMatch.enrolled(this)) "On. Tap to turn off." else "Off. Tap and say Hey Breezy 3 times."
     }
@@ -277,6 +281,31 @@ class MainActivity : Activity() {
             voice?.speak(reply)
             done(reply)
         }
+    }
+
+    private fun showEars() {
+        earsState.text = when {
+            Ears.downloading -> "Downloading ${Ears.progress}%. Keep the app open."
+            !Ears.ready(this) -> "Using Google. Tap to download (660 MB, use Wi-Fi)"
+            Ears.switchedOn(this) -> "On, works without internet. Tap to use Google."
+            else -> "Off, using Google. Tap to turn on."
+        }
+    }
+
+    private fun ears() {
+        if (Ears.downloading) return
+        if (Ears.ready(this)) {
+            Ears.switch(this, !Ears.switchedOn(this))
+            Ears.warm(this)
+            showEars()
+            return
+        }
+        Ears.download(this, onProgress = { showEars() }, onDone = { error ->
+            showEars()
+            if (error == null) Ears.warm(this)
+            say(if (error == null) "I can hear you offline now." else "Download failed: $error", false)
+        })
+        showEars()
     }
 
     private fun showBrain() {
