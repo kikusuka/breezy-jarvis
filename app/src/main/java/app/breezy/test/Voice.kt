@@ -32,6 +32,14 @@ class Voice(context: Context) {
         }
         private val worker = Executors.newSingleThreadExecutor()
         @Volatile private var turn = 0
+        private val timer = Handler(Looper.getMainLooper())
+        private val unload = Runnable { worker.execute { engine?.release(); engine = null } }
+
+        /** Frees the memory after 3 quiet minutes. */
+        private fun restTimer() {
+            timer.removeCallbacks(unload)
+            timer.postDelayed(unload, 3 * 60 * 1000L)
+        }
     }
 
     private val app = context.applicationContext
@@ -82,12 +90,15 @@ class Voice(context: Context) {
         )).also { engine = it }
     }
 
-    fun warm() = worker.execute { try { load() } catch (_: Throwable) {} }
+    fun warm() = worker.execute {
+        restTimer()
+        try { load() } catch (_: Throwable) {} }
 
     fun speak(text: String) {
         stop()
         val mine = turn
         busy = true
+        restTimer()
         worker.execute {
             try {
                 val tts = load()

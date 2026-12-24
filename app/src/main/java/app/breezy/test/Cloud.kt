@@ -1,0 +1,65 @@
+package app.breezy.test
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Your own AI key, for any OpenAI-compatible service. Only requests the rules don't understand
+ * are sent. Its answer goes through the same guard as the on-phone brain.
+ */
+object Cloud {
+    private fun prefs(context: Context) = context.getSharedPreferences("cloud", Context.MODE_PRIVATE)
+    fun url(context: Context) = prefs(context).getString("url", "").orEmpty()
+    fun model(context: Context) = prefs(context).getString("model", "").orEmpty()
+    private fun key(context: Context) = prefs(context).getString("key", "").orEmpty()
+    fun on(context: Context) = url(context).isNotEmpty() && model(context).isNotEmpty() && key(context).isNotEmpty()
+
+    /** Returns a sentence if something is wrong, or null once saved. A blank key keeps the old one. */
+    fun save(context: Context, url: String, model: String, key: String): String? {
+        val address = url.trim().trimEnd('/')
+        val secret = key.trim().ifEmpty { if (address == url(context)) key(context) else "" }
+        if (!address.startsWith("https://")) return "The address must start with https://"
+        if (model.isBlank() || secret.isEmpty()) return "Fill in the model name and the key."
+        prefs(context).edit().putString("url", address).putString("model", model.trim()).putString("key", secret).apply()
+        return null
+    }
+
+    fun forget(context: Context) = prefs(context).edit().clear().apply()
+
+    fun ask(context: Context, said: String, done: (Decision) -> Unit) {
+        val address = url(context) + "/chat/completions"
+        val name = model(context)
+        val secret = key(context)
+        val main = Handler(Looper.getMainLooper())
+        Thread {
+            val decision = try {
+                val body = JSONObject().put("model", name).put("messages", JSONArray()
+                    .put(JSONObject().put("role", "system").put("content", Brain.instructions))
+                    .put(JSONObject().put("role", "user").put("content", said)))
+                val link = URL(address).openConnection() as HttpURLConnection
+                link.instanceFollowRedirects = false // never send the key anywhere else
+                link.connectTimeout = 10000
+                link.readTimeout = 30000
+                link.requestMethod = "POST"
+                link.doOutput = true
+                link.setRequestProperty("Content-Type", "application/json")
+                link.setRequestProperty("Authorization", "Bearer $secret")
+                link.outputStream.use { it.write(body.toString().toByteArray()) }
+                if (link.responseCode != 200) Decision.Say("Your AI service said no, error ${link.responseCode}.")
+                else {
+                    val text = link.inputStream.bufferedReader().use { it.readText() }
+                    decide(said, JSONObject(text).getJSONArray("choices").getJSONObject(0)
+                        .getJSONObject("message").getString("content"))
+                }
+            } catch (e: Exception) {
+                Decision.Say("I couldn't reach your AI service.")
+            }
+            main.post { done(decision) }
+        }.start()
+    }
+}

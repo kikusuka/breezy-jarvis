@@ -80,11 +80,13 @@ object Brain {
 
     /** Load the model ahead of time so the first question is not slow. */
     fun warm(context: Context) {
-        if (!ready(context) || llm != null) return
+        if (!ready(context) || Cloud.on(context)) return
+        restTimer()
         worker.execute { try { engine(context) } catch (_: Throwable) {} }
     }
 
     fun ask(context: Context, said: String, done: (Decision) -> Unit) {
+        restTimer()
         worker.execute {
             val decision = try {
                 val session = LlmInferenceSession.createFromOptions(
@@ -108,8 +110,7 @@ object Brain {
         }
     }
 
-    private fun prompt(said: String) = """<|im_start|>system
-You are Breezy, a calm assistant on the user's phone. Answer with ONE line of JSON and nothing else.
+    val instructions = """You are Breezy, a calm assistant on the user's phone. Answer with ONE line of JSON and nothing else.
 Actions: torch {"on":true/false}, volume {"percent":0-100}, volume_step {"up":true/false}, dnd {"on":true/false}, brightness {"percent":0-100}, alarm {"hour":0-23,"minute":0-59}, timer {"seconds":N}, open {"app":"name"}, call {"name":"person"}, message {"name":"person","text":"words"}, none.
 Use none for chat, questions, and anything you cannot do. "say" is one short, calm sentence.
 User: it is pitch black in here
@@ -123,9 +124,16 @@ User: wake me at quarter to seven
 User: how are you
 {"action":"none","say":"Doing well, thanks for asking."}
 User: what is the capital of France
-{"action":"none","say":"Paris."}<|im_end|>
-<|im_start|>user
-$said<|im_end|>
-<|im_start|>assistant
-"""
+{"action":"none","say":"Paris."}"""
+
+    private fun prompt(said: String) = "<|im_start|>system\n$instructions<|im_end|>\n" +
+        "<|im_start|>user\n$said<|im_end|>\n<|im_start|>assistant\n"
+
+    private val unload = Runnable { worker.execute { llm?.close(); llm = null } }
+
+    /** Frees the memory after 3 quiet minutes. */
+    private fun restTimer() {
+        main.removeCallbacks(unload)
+        main.postDelayed(unload, 3 * 60 * 1000L)
+    }
 }

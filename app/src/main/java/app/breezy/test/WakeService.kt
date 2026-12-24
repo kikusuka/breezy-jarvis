@@ -128,6 +128,7 @@ class WakeService : Service() {
         }
         wake.stop()
         voice?.stop()
+        Ears.warm(this) // load while you are still talking
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.WRAP_CONTENT,

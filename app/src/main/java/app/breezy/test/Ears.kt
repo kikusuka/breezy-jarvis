@@ -110,8 +110,19 @@ object Ears {
         )).also { engine = it }
     }
 
+    private val unload = Runnable {
+        Thread { synchronized(this) { engine?.release(); engine = null } }.start()
+    }
+
+    /** Frees the memory after 3 quiet minutes. */
+    private fun restTimer() {
+        main.removeCallbacks(unload)
+        main.postDelayed(unload, 3 * 60 * 1000L)
+    }
+
     fun warm(context: Context) {
         val app = context.applicationContext
+        restTimer()
         if (inUse(app)) Thread { try { load(app) } catch (_: Throwable) {} }.start()
     }
 
@@ -120,13 +131,14 @@ object Ears {
     fun listen(context: Context, onLevel: (Float) -> Unit, onHeardEnd: () -> Unit, onResult: (String?) -> Unit,
                onError: (String) -> Unit) {
         stop()
+        restTimer()
         val mine = turn
         val app = context.applicationContext
         thread = Thread {
             var mic: AudioRecord? = null
             var vad: Vad? = null
             try {
-                val recognizer = load(app)
+                load(app)
                 val detector = Vad(app.assets, VadModelConfig(
                     sileroVadModelConfig = SileroVadModelConfig(
                         model = "vad/silero_vad.onnx", threshold = 0.5f,
@@ -164,13 +176,17 @@ object Ears {
                 if (spoke) {
                     main.post { if (mine == turn) onHeardEnd() }
                     val began = System.currentTimeMillis()
-                    val stream = recognizer.createStream()
-                    try {
-                        stream.acceptWaveform(audio.copyOfRange(0, length), 16000)
-                        recognizer.decode(stream)
-                        said = tidy(recognizer.getResult(stream).text).takeIf { it.isNotBlank() }
-                    } finally {
-                        stream.release()
+                    // Locked, so it can't be unloaded while in use
+                    synchronized(this@Ears) {
+                        val recognizer = load(app)
+                        val stream = recognizer.createStream()
+                        try {
+                            stream.acceptWaveform(audio.copyOfRange(0, length), 16000)
+                            recognizer.decode(stream)
+                            said = tidy(recognizer.getResult(stream).text).takeIf { it.isNotBlank() }
+                        } finally {
+                            stream.release()
+                        }
                     }
                     Timing.ears = System.currentTimeMillis() - began
                 }

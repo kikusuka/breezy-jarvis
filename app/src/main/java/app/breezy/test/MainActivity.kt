@@ -2,6 +2,8 @@ package app.breezy.test
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
+import android.text.InputType
 import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -45,6 +47,7 @@ class MainActivity : Activity() {
     private lateinit var voiceState: TextView
     private lateinit var earsState: TextView
     private lateinit var speedState: TextView
+    private lateinit var cloudState: TextView
     private var learning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -187,6 +190,7 @@ class MainActivity : Activity() {
         voiceState = detail()
         earsState = detail()
         speedState = detail()
+        cloudState = detail()
         val pack = Uri.parse("package:$packageName")
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -202,6 +206,7 @@ class MainActivity : Activity() {
             addView(row("Offline hearing", earsState) { ears() })
             addView(heading("BRAIN"))
             addView(row("On-phone brain", brainState) { brain() })
+            addView(row("Your own AI key", cloudState) { cloudDialog() })
             addView(heading("ACCESS"))
             addView(row("Show over other apps", overlayState) {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pack))
@@ -255,6 +260,8 @@ class MainActivity : Activity() {
             .all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED })
         showEars()
         speedState.text = Timing.summary()
+        cloudState.text = if (Cloud.on(this)) "On: ${Cloud.model(this)}. Chat is sent to this service."
+            else "Off. Tap to use a bigger model."
         if (!learning) voiceState.text =
             if (VoiceMatch.enrolled(this)) "On. Tap to turn off." else "Off. Tap and say Hey Breezy 3 times."
     }
@@ -286,6 +293,38 @@ class MainActivity : Activity() {
             voice?.speak(reply)
             done(reply)
         }
+    }
+
+    private fun cloudDialog() {
+        fun field(hintText: String, value: String) = EditText(this).apply {
+            hint = hintText
+            setText(value)
+            isSingleLine = true
+        }
+        val url = field("Address, e.g. https://api.openai.com/v1", Cloud.url(this))
+        val model = field("Model name", Cloud.model(this))
+        val key = field(if (Cloud.on(this)) "Key (blank keeps the saved one)" else "API key", "").apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(url)
+            addView(model)
+            addView(key)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Your own AI key")
+            .setMessage("What you say (when it isn't a simple command) goes to this service.")
+            .setView(form)
+            .setPositiveButton("Save") { _, _ ->
+                val problem = Cloud.save(this, url.text.toString(), model.text.toString(), key.text.toString())
+                showState()
+                if (problem != null) cloudState.text = problem
+            }
+            .setNegativeButton("Cancel", null)
+            .setNeutralButton("Remove") { _, _ -> Cloud.forget(this); showState() }
+            .show()
     }
 
     private fun showEars() {

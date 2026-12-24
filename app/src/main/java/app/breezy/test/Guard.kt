@@ -12,6 +12,9 @@ private val claimsDone = Regex(
     RegexOption.IGNORE_CASE
 )
 
+private val ownClaim = Regex("^(done|okay, done)\\b|\\bI(?:'ve| have)? (turned|switched|set|opened|started|ended|enabled|disabled|muted|sent|called)\\b",
+    RegexOption.IGNORE_CASE)
+
 private val phoneTopics = Regex(
     "\\b(torch|flashlight|volume|brightness|alarm|timer|dnd|do not disturb|call|wi-?fi|bluetooth)\\b",
     RegexOption.IGNORE_CASE
@@ -25,7 +28,7 @@ private fun chatOnly(text: String, strict: Boolean = false): String {
     val t = text.trim().take(220)
     return when {
         t.isEmpty() -> "Okay."
-        claimsDone.containsMatchIn(t) || (strict && phoneTopics.containsMatchIn(t)) ->
+        (claimsDone.containsMatchIn(t) && (phoneTopics.containsMatchIn(t) || ownClaim.containsMatchIn(t))) || (strict && phoneTopics.containsMatchIn(t)) ->
             "I'm not sure how to do that yet."
         else -> t
     }

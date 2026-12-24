@@ -12,17 +12,19 @@ object Assistant {
             reply(actions.run(quick))
             return
         }
-        if (!Brain.ready(context)) {
-            reply("I don't know that one yet. Download my brain in the app to chat.")
+        val cloud = Cloud.on(context)
+        if (!cloud && !Brain.ready(context)) {
+            reply("I don't know that one yet. Download my brain or add your AI key in the app.")
             return
         }
         val began = System.currentTimeMillis()
-        Brain.ask(context, said) { decision ->
+        val finish: (Decision) -> Unit = { decision ->
             Timing.brain = System.currentTimeMillis() - began
             reply(when (decision) {
                 is Decision.Act -> actions.run(decision.command) // the reply says what really happened
                 is Decision.Say -> decision.text
             })
         }
+        if (cloud) Cloud.ask(context, said, finish) else Brain.ask(context, said, finish)
     }
 }
