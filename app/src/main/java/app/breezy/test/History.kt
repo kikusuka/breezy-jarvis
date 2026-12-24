@@ -48,7 +48,8 @@ object History {
 object Trail {
     private val steps = mutableListOf<String>()
     var onChange: () -> Unit = {}
+    var onBar: () -> Unit = {}
     fun start(step: String) { steps.clear(); add(step) }
-    fun add(step: String) { steps.add(step); onChange() }
+    fun add(step: String) { steps.add(step); onChange(); onBar() }
     fun text() = steps.takeLast(4).joinToString("\n") { "› $it" }
 }

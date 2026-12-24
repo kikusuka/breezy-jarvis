@@ -89,14 +89,24 @@ object Brain {
         restTimer()
         worker.execute {
             val decision = try {
-                val output = generate(context, prompt(said))
-                if (!output.contains("\"none\"")) decide(said, output)
+                // Small talk skips the action step. So does anything the action step finds no action for.
+                val output = if (smallTalk.matches(said.trim())) "" else generate(context, prompt(said))
+                if (hasAction(output)) decide(said, output)
                 else decide(said, generate(context, chatPrompt(said)))
             } catch (e: Throwable) {
                 Decision.Say("My brain hit a problem: ${e.message}")
             }
             main.post { done(decision) }
         }
+    }
+
+    private val smallTalk = Regex(
+        "(hi|hello|hey|yo|sup|what'?s up|how are you( doing)?|how'?s it going|good (morning|afternoon|evening))( breezy)?[?.!]*",
+        RegexOption.IGNORE_CASE)
+
+    private fun hasAction(output: String): Boolean {
+        val action = Regex("\"action\"\\s*:\\s*\"([^\"]*)\"").find(output)?.groupValues?.get(1)?.trim()?.lowercase()
+        return !action.isNullOrEmpty() && action != "none"
     }
 
     val instructions = """You are Breezy, a calm assistant on the user's phone. Answer with ONE line of JSON and nothing else.
@@ -110,10 +120,8 @@ User: I need to sleep, no notifications
 {"action":"dnd","on":true,"say":"Quiet mode on."}
 User: wake me at quarter to seven
 {"action":"alarm","hour":6,"minute":45,"say":"Alarm set."}
-User: how are you
-{"action":"none","say":"Doing well, thanks for asking."}
-User: what is the capital of France
-{"action":"none","say":"Paris."}"""
+User: who painted the Mona Lisa
+{"action":"none"}"""
 
     private fun generate(context: Context, text: String): String {
         val session = LlmInferenceSession.createFromOptions(

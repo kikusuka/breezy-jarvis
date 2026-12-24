@@ -34,6 +34,12 @@ class ListenBar(
         gravity = Gravity.CENTER
         setTextColor(Style.TEXT)
     }
+    private val steps = TextView(context).apply {
+        textSize = 12f
+        gravity = Gravity.CENTER
+        setTextColor(Style.TEAL)
+        visibility = View.GONE
+    }
     private var recognizer: SpeechRecognizer? = null
     private var hints = ArrayList<String>()
     private var lastActive = 0L
@@ -72,6 +78,7 @@ class ListenBar(
         addView(cross, LayoutParams(-2, -2).apply { gravity = Gravity.END })
         addView(face, LayoutParams(-1, context.dp(110)))
         addView(words, LayoutParams(-1, -2))
+        addView(steps, LayoutParams(-1, -2).apply { topMargin = context.dp(8) })
         visibility = View.GONE
         setOnClickListener { if (isResting) wakeUp() }
     }
@@ -100,6 +107,7 @@ class ListenBar(
 
     private fun start() {
         isResting = false
+        steps.visibility = View.GONE
         lastActive = SystemClock.elapsedRealtime()
         size(110)
         words.text = "Listening..."
@@ -114,6 +122,7 @@ class ListenBar(
         if (!isOpen || isResting) return
         isResting = true
         stopListening()
+        steps.visibility = View.GONE
         face.level = 0f
         face.mood = FaceView.Mood.IDLE
         size(52)
@@ -173,6 +182,12 @@ class ListenBar(
         lastActive = SystemClock.elapsedRealtime()
         words.text = "Thinking..."
         face.mood = FaceView.Mood.THINKING
+        Trail.onBar = {
+            steps.post {
+                steps.text = Trail.text()
+                steps.visibility = View.VISIBLE
+            }
+        }
         onHeard(said) { reply ->
             if (!isOpen || isResting) return@onHeard
             if (reply == null) { rest(); return@onHeard }
@@ -197,6 +212,7 @@ class ListenBar(
     fun close() {
         if (!isOpen) return
         removeCallbacks(closeLater)
+        Trail.onBar = {}
         stopListening()
         isResting = false
         face.level = 0f
