@@ -19,8 +19,8 @@ android {
         // 34 for this sideloaded test: newer targets change how apps control DND
         targetSdk = 34
         ndk { abiFilters += "arm64-v8a" }
-        versionCode = 27
-        versionName = "0.27"
+        versionCode = 28
+        versionName = "0.28"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

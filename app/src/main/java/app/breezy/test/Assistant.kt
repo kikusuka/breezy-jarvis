@@ -40,6 +40,10 @@ object Assistant {
             Hands.run(context, actions, quick.steps, used)
             return
         }
+        if (quick is Command.Play && quick.app == "youtube" && HandsService.instance != null) {
+            Hands.run(context, actions, listOf(Step.Play(quick.query, quick.app), Step.FirstVideo), used)
+            return
+        }
         if (quick != Command.Unknown) {
             act(quick)
             return

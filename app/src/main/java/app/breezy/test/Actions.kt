@@ -1,6 +1,7 @@
 package app.breezy.test
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -39,6 +40,7 @@ class Actions(private val context: Context, private val askPhoneAccess: () -> Un
             is Command.Alarm -> alarm(command.hour, command.minute)
             is Command.Timer -> timer(command.seconds)
             is Command.Open -> open(command.app)
+            is Command.Play -> play(command.query, command.app)
             is Command.Ask -> command.question
             Command.EndCall -> endCall()
             Command.PhoneHealth -> Health.read(context).report()
@@ -121,6 +123,25 @@ class Actions(private val context: Context, private val askPhoneAccess: () -> Un
             .putExtra(AlarmClock.EXTRA_LENGTH, seconds)
             .putExtra(AlarmClock.EXTRA_SKIP_UI, true))
         return "Asked your clock app to start the timer."
+    }
+
+    private fun play(query: String, app: String): String {
+        val (name, intent) = when (app) {
+            "spotify" -> "Spotify" to Intent(Intent.ACTION_VIEW, Uri.parse("spotify:search:" + Uri.encode(query)))
+                .setPackage("com.spotify.music")
+            "youtube music" -> "YouTube Music" to Intent(Intent.ACTION_VIEW,
+                Uri.parse("https://music.youtube.com/search?q=" + Uri.encode(query)))
+                .setPackage("com.google.android.apps.youtube.music")
+            else -> "YouTube" to Intent(Intent.ACTION_VIEW,
+                Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(query)))
+                .setPackage("com.google.android.youtube")
+        }
+        return try {
+            launch(intent)
+            "Opening $name for $query."
+        } catch (e: ActivityNotFoundException) {
+            "$name isn't on this phone."
+        }
     }
 
     private fun open(name: String): String {

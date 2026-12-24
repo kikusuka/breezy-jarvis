@@ -12,6 +12,7 @@ sealed interface Command {
     data class Ask(val question: String) : Command
     object EndCall : Command
     data class App(val steps: List<Step>) : Command
+    data class Play(val query: String, val app: String) : Command
     object PhoneHealth : Command
     data class Remember(val text: String) : Command
     /** An empty query means everything. */
@@ -31,7 +32,7 @@ private fun percentIn(text: String) =
     Regex("\\d+").find(text)?.value?.toIntOrNull()?.takeIf { it in 0..100 }
 
 // The speech service often mishears the name, so accept the spellings seen in testing
-private val wake = Regex("^(?:(?:hey|hi|hello|ok|okay) (?:breezy|breezie|breeze|bc|b c|abc|busy|rishi)|breezy|abc)\\b[, ]*")
+private val wake = Regex("^(?:(?:hey|hi|hello|ok|okay) (?:breezy|breezie|breeze|bc|b c|abc|busy|rishi)|breezy|abc)\\b[,.!? ]*")
 private val polite = Regex("^(?:(?:can|could|would|will) you |please )+")
 
 fun parse(input: String): Command {
@@ -41,6 +42,11 @@ fun parse(input: String): Command {
         .replace("a.m.", "am").replace("p.m.", "pm").trim().trimEnd('.', '!', '?')
     val t = heard.replaceFirst(wake, "").replaceFirst(polite, "").replace(Regex("(?: (?:for me|please|right now|now))+$"), "")
     if (t.isEmpty() && heard.isNotEmpty()) return Command.Ask("Yes, I'm listening.")
+    Regex("^(?:(?:open|launch) (youtube music|youtube|spotify) (?:and )?)?play (.+?)(?: (?:on|in) (youtube music|youtube|spotify))?$")
+        .find(t)?.let {
+            val app = it.groupValues[3].ifEmpty { it.groupValues[1] }.ifEmpty { "youtube" }
+            return Command.Play(it.groupValues[2], app)
+        }
     parseSteps(t, input)?.let { return Command.App(it) }
     // Checked before the negation guard, so a message may contain "don't"
     Regex("^(?:send (?:a )?(?:message|text) to|message|text) (?:my )?(\\S+)(?: (?:that |saying )?(.+))?$").find(t)?.let {
@@ -116,6 +122,8 @@ sealed interface Step {
     data class Type(val text: String) : Step
     data class Scroll(val down: Boolean) : Step
     object Back : Step
+    data class Play(val query: String, val app: String) : Step
+    object FirstVideo : Step
     object Home : Step
 }
 
@@ -259,7 +267,7 @@ fun tooSecret(text: String) =
 
 private fun parseMemory(input: String): Command? {
     val said = input.trim().trimEnd('.', '!', '?')
-        .replace(Regex("(?i)^(?:(?:hey|hi|ok|okay) (?:breezy|breezie|breeze)|breezy)\\b[, ]*"), "")
+        .replace(Regex("(?i)^(?:(?:hey|hi|ok|okay) (?:breezy|breezie|breeze)|breezy)\\b[,.!? ]*"), "")
         .replace(Regex("(?i)^(?:please |can you |could you )"), "")
     fun first(pattern: String) = Regex(pattern, RegexOption.IGNORE_CASE).find(said)
     first("^(?:remember|make a note|note down)(?: that)? (.+)$")?.let { return Command.Remember(it.groupValues[1]) }

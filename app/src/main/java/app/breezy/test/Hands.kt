@@ -87,6 +87,14 @@ object Hands {
             return
         }
 
+        if (now is Step.Play) {
+            val result = actions.run(Command.Play(now.query, now.app))
+            if (!result.startsWith("Opening") || steps.size == 1) return done(result)
+            Trail.add(result)
+            main.postDelayed({ step(context, actions, steps.drop(1), mine, 0, null, done) }, 3000)
+            return
+        }
+
         val service = HandsService.instance
             ?: return done("Turn on \"Use apps for me\" in my settings first.")
         if (now is Step.Back || now is Step.Home) {
@@ -104,6 +112,17 @@ object Hands {
         }
 
         when (now) {
+            Step.FirstVideo -> {
+                // Only ever inside YouTube, and never an advert
+                if (app != "com.google.android.youtube") return again("Here are the results. Tap the one you want.")
+                val video = nodes.firstOrNull {
+                    val about = it.contentDescription?.toString().orEmpty()
+                    it.isVisibleToUser && about.contains("play video", true) && !about.contains("sponsored", true)
+                } ?: return again("Here are the results. Tap the one you want.")
+                val button = clickable(video) ?: return done("Here are the results. Tap the one you want.")
+                if (!button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return done("The tap didn't work.")
+                next(500)
+            }
             is Step.Tap -> {
                 val target = find(nodes, now.label) ?: return again("I can't see \"${now.label}\" here.")
                 val button = clickable(target) ?: return done("I can't tap \"${now.label}\".")
@@ -148,6 +167,8 @@ object Hands {
         is Step.Scroll -> "Scrolled."
         Step.Back -> "Went back."
         Step.Home -> "You're home."
+        Step.FirstVideo -> "Playing it."
+        is Step.Play -> "Done."
         is Step.Open -> "Done."
     }
 
