@@ -51,5 +51,6 @@ object Trail {
     var onBar: () -> Unit = {}
     fun start(step: String) { steps.clear(); add(step) }
     fun add(step: String) { steps.add(step); onChange(); onBar() }
+    fun last() = steps.lastOrNull().orEmpty()
     fun text() = steps.takeLast(4).joinToString("\n") { "› $it" }
 }

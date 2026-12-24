@@ -31,11 +31,13 @@ class ListenBar(
     private val face = FaceView(context)
     private val words = TextView(context).apply {
         textSize = 19f
+        typeface = context.font()
         gravity = Gravity.CENTER
         setTextColor(Style.TEXT)
     }
     private val steps = TextView(context).apply {
         textSize = 12f
+        typeface = context.font()
         gravity = Gravity.CENTER
         setTextColor(Style.TEAL)
         visibility = View.GONE
@@ -66,7 +68,7 @@ class ListenBar(
         background = GradientDrawable().apply {
             setColor(Style.SURFACE)
             cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
-            setStroke(context.dp(1), 0x556EDCE2)
+            setStroke(context.dp(1), 0x558CC8F0)
         }
         elevation = 24f
         val cross = context.label("\u2715", 18f, Style.MUTED).apply {

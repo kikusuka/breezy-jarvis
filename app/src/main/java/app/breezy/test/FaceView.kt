@@ -5,15 +5,13 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.RadialGradient
 import android.graphics.RectF
-import android.graphics.Shader
 import android.os.SystemClock
 import android.view.View
 import kotlin.math.PI
 import kotlin.math.sin
 
-/** The Breezy robot, with a different movement for each thing it is doing. */
+/** The Breezy wisp in crayon, with a different movement for each thing it is doing. */
 class FaceView(context: Context) : View(context) {
     enum class Mood { OFF, IDLE, LISTENING, THINKING, SPEAKING }
 
@@ -23,15 +21,15 @@ class FaceView(context: Context) : View(context) {
     /** How loud the voice is right now, 0 to 1. Used while listening. */
     var level = 0f
 
-    /** Draws the turning instrument rings around the face, for the home screen. */
-    var hud = false
+    /** Puts a cloud under the wisp, for the home screen. */
+    var onCloud = false
 
-    private val logo = BitmapFactory.decodeResource(resources, R.drawable.logo_fg)
+    private val wisp = BitmapFactory.decodeResource(resources, R.drawable.wisp)
+    private val cloud = BitmapFactory.decodeResource(resources, R.drawable.cloud)
     private val art = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
+    private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Style.TEAL
+        typeface = context.font(true)
     }
     private val box = RectF()
     private var smooth = 0f
@@ -47,78 +45,51 @@ class FaceView(context: Context) : View(context) {
         if (isVisible) clock.start() else clock.cancel()
     }
 
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        glow.shader = RadialGradient(w / 2f, h / 2f, maxOf(1f, minOf(w, h) / 2f),
-            intArrayOf(0x8852A9D8.toInt(), 0x3352A9D8, 0x0052A9D8), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
-    }
-
     private fun wave(t: Long, period: Int) = sin((t % period) / period.toFloat() * 2 * PI).toFloat()
 
     override fun onDraw(canvas: Canvas) {
         val t = SystemClock.uptimeMillis()
         val x = width / 2f
-        val y = height / 2f
         val size = minOf(width, height).toFloat()
         smooth += (level - smooth) * 0.25f
 
-        val strength = when (mood) {
-            Mood.OFF -> 0.25f
-            Mood.IDLE -> 0.55f + 0.15f * wave(t, 4000)
-            Mood.LISTENING -> 0.7f + 0.3f * smooth
-            Mood.THINKING -> 0.7f
-            Mood.SPEAKING -> 0.75f + 0.25f * wave(t, 700)
+        val half = size * (if (onCloud) 0.40f else 0.47f)
+        var y = height * (if (onCloud) 0.44f else 0.5f) + size * 0.025f * wave(t, 3200)
+        var wide = 1f
+        var tall = 1f
+        var tilt = 0f
+        when (mood) {
+            Mood.OFF -> { y = height * (if (onCloud) 0.52f else 0.52f); tilt = -8f }
+            Mood.IDLE -> tall = 1f + 0.015f * wave(t, 4000)
+            Mood.LISTENING -> { wide = 1f + 0.1f * smooth; tall = wide; tilt = 6f }
+            Mood.THINKING -> tilt = 7f * wave(t, 1800)
+            Mood.SPEAKING -> { tall = 1f + 0.05f * wave(t, 500); wide = 2f - tall }
         }
-        glow.alpha = (255 * strength).toInt()
-        canvas.drawCircle(x, y, size / 2f, glow)
+        canvas.save()
+        canvas.rotate(tilt, x, y)
+        box.set(x - half * wide, y - half * tall, x + half * wide, y + half * tall)
+        art.alpha = if (mood == Mood.OFF) 150 else 255
+        canvas.drawBitmap(wisp, null, box, art)
+        canvas.restore()
 
-        if (hud) {
-            val speed = if (mood == Mood.THINKING) 4f else 1f
-            val turn = (t % 36000) / 100f * speed
-            line.color = Style.TEAL
-            for ((i, r) in floatArrayOf(0.43f, 0.47f, 0.495f).withIndex()) {
-                box.set(x - size * r, y - size * r, x + size * r, y + size * r)
-                line.strokeWidth = size * floatArrayOf(0.004f, 0.012f, 0.003f)[i]
-                line.alpha = (intArrayOf(110, 170, 70)[i] * (0.6f + 0.4f * smooth)).toInt()
-                val dir = if (i == 1) -1 else 1
-                for (part in 0 until 3) canvas.drawArc(box, turn * dir + part * 120f, floatArrayOf(96f, 40f, 112f)[i], false, line)
-            }
-            line.strokeWidth = size * 0.003f
-            line.alpha = 90
-            for (k in 0 until 60) {
-                val angle = k / 60f * 2 * PI + smooth
-                val inner = size * if (k % 5 == 0) 0.375f else 0.39f
-                val cx = kotlin.math.cos(angle).toFloat()
-                val cy = sin(angle).toFloat()
-                canvas.drawLine(x + cx * inner, y + cy * inner, x + cx * size * 0.405f, y + cy * size * 0.405f, line)
-            }
+        if (onCloud) {
+            val w = size * 0.66f
+            val cx = x + size * 0.02f * wave(t, 5000)
+            box.set(cx - w / 2f, height * 0.93f - w * 0.576f, cx + w / 2f, height * 0.93f)
+            art.alpha = 255
+            canvas.drawBitmap(cloud, null, box, art)
         }
         if (mood == Mood.THINKING) {
-            line.color = Style.TEAL
-            line.strokeWidth = size * 0.02f
-            val r = size * 0.46f
-            box.set(x - r, y - r, x + r, y + r)
-            val turn = (t % 1400) / 1400f * 360f
-            canvas.drawArc(box, turn, 80f, false, line)
-            canvas.drawArc(box, turn + 180f, 80f, false, line)
+            for (i in 0 until 3) {
+                val rise = maxOf(0f, wave(t + 900 - i * 150, 900))
+                canvas.drawCircle(x + half * 0.75f + i * size * 0.07f, height * 0.18f - rise * size * 0.04f, size * 0.022f, dot)
+            }
         }
-        if (mood == Mood.SPEAKING || mood == Mood.LISTENING) {
-            val step = (t % 1500) / 1500f
-            line.color = Style.BLUE
-            line.strokeWidth = size * 0.01f
-            line.alpha = (160 * (1 - step)).toInt()
-            canvas.drawCircle(x, y, size * (0.34f + 0.15f * step), line)
+        if (mood == Mood.OFF) {
+            dot.textSize = size * 0.11f
+            canvas.drawText("z", x + half * 0.7f, y - half * 0.6f, dot)
+            dot.textSize = size * 0.08f
+            canvas.drawText("z", x + half * 0.95f, y - half * 0.85f, dot)
         }
-
-        val grow = when (mood) {
-            Mood.LISTENING -> 1f + 0.1f * smooth
-            Mood.SPEAKING -> 1f + 0.025f * wave(t, 700)
-            else -> 1f + 0.015f * wave(t, 4000)
-        }
-        // The logo file has space around it, so it is drawn larger than the circle it fills
-        val half = size * (if (hud) 0.82f else 1.2f) * grow / 2f
-        val lift = if (mood == Mood.OFF) 0f else size * 0.012f * wave(t, 3000)
-        box.set(x - half, y - half + lift, x + half, y + half + lift)
-        art.alpha = if (mood == Mood.OFF) 110 else 255
-        canvas.drawBitmap(logo, null, box, art)
     }
 }
