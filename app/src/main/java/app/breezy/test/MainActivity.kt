@@ -101,6 +101,21 @@ class MainActivity : Activity() {
             addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         }
         setContentView(root)
+
+        // With the keyboard up there isn't room for everything, so the answer gets the space
+        var tallest = 0
+        root.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+            val height = bottom - top
+            tallest = maxOf(tallest, height)
+            val show = if (height < tallest * 3 / 4) View.GONE else View.VISIBLE
+            root.post {
+                if (face.visibility != show) {
+                    face.visibility = show
+                    status.visibility = show
+                    steps.visibility = show
+                }
+            }
+        }
     }
 
     private fun link(words: String, tap: () -> Unit) = label(words, 12f, Style.TEAL).apply {
