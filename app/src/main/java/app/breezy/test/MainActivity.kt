@@ -239,7 +239,7 @@ class MainActivity : Activity() {
         page = null
     }
 
-    private fun showChats() = showPage("Chats") {
+    private fun showChats(): Unit = showPage("Chats") {
         val sessions = History.sessions(this@MainActivity)
         if (sessions.isEmpty()) addView(detail("No chats yet."))
         for (chat in sessions.take(100)) {
