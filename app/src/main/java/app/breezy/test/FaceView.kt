@@ -5,6 +5,8 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
 import android.os.SystemClock
 import android.view.View
@@ -30,6 +32,9 @@ class FaceView(context: Context) : View(context) {
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Style.TEAL
         typeface = context.font(true)
+    }
+    private val shade = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        colorFilter = PorterDuffColorFilter(0x662763A8, PorterDuff.Mode.SRC_IN)
     }
     private val box = RectF()
     private var smooth = 0f
@@ -69,6 +74,12 @@ class FaceView(context: Context) : View(context) {
         canvas.rotate(tilt, x, y)
         box.set(x - half * wide, y - half * tall, x + half * wide, y + half * tall)
         art.alpha = if (mood == Mood.OFF) 150 else 255
+        // A soft shadow keeps the pale wisp visible on the bright sky
+        if (Style.bright) {
+            box.offset(0f, size * 0.018f)
+            canvas.drawBitmap(wisp, null, box, shade)
+            box.offset(0f, -size * 0.018f)
+        }
         canvas.drawBitmap(wisp, null, box, art)
         canvas.restore()
 

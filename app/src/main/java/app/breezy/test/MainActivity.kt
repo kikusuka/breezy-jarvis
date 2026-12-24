@@ -64,6 +64,11 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Style.use(this)
+        // Dark status bar icons on the bright sky
+        @Suppress("DEPRECATION")
+        if (Style.bright) window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+            View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         window.statusBarColor = Style.BG
         window.navigationBarColor = Style.BG
         voice = Voice(this).apply {
@@ -130,7 +135,7 @@ class MainActivity : Activity() {
     }
 
     private fun sky() = ImageView(this).apply {
-        setImageResource(R.drawable.sky)
+        setImageResource(Style.sky)
         scaleType = ImageView.ScaleType.CENTER_CROP
     }
 
@@ -157,7 +162,7 @@ class MainActivity : Activity() {
     }
 
     private fun chip(words: String, tap: () -> Unit) = label(words, 14f).apply {
-        background = crayon(R.drawable.pill_dark)
+        background = crayon(Style.pill)
         gravity = Gravity.CENTER
         setPadding(dp(20), dp(10), dp(20), dp(10))
         setOnClickListener { tap() }
@@ -171,7 +176,7 @@ class MainActivity : Activity() {
         }
         val popup = PopupWindow(list, dp(190), -2, true)
         fun item(name: String, open: () -> Unit) = list.addView(label(name, 16f).apply {
-            background = crayon(R.drawable.pill_dark)
+            background = crayon(Style.pill)
             gravity = Gravity.CENTER
             setPadding(dp(16), dp(14), dp(16), dp(14))
             setOnClickListener { popup.dismiss(); open() }
@@ -179,14 +184,14 @@ class MainActivity : Activity() {
         item("chats") { showChats() }
         item("action log") { showLog() }
         item("settings") { showSettings(true) }
-        popup.setBackgroundDrawable(rounded(0xF2172440.toInt(), 28))
+        popup.setBackgroundDrawable(rounded(Style.BG, 28))
         popup.elevation = dp(8).toFloat()
         popup.showAsDropDown(anchor, 0, 0, Gravity.END)
     }
 
     private fun bubble(words: String, mine: Boolean): TextView {
-        val view = label(words, 16f, if (mine) Style.BG else Style.TEXT).apply {
-            background = crayon(if (mine) R.drawable.pill_blue else R.drawable.pill_dark)
+        val view = label(words, 16f, if (mine) Style.INK else Style.TEXT).apply {
+            background = crayon(if (mine) R.drawable.pill_blue else Style.pill)
             setPadding(dp(20), dp(12), dp(20), dp(12))
             maxWidth = resources.displayMetrics.widthPixels * 3 / 4
         }
@@ -219,14 +224,14 @@ class MainActivity : Activity() {
             textSize = 16f
             setHintTextColor(Style.MUTED)
             setTextColor(Style.TEXT)
-            background = crayon(R.drawable.pill_dark)
+            background = crayon(Style.pill)
             setPadding(dp(24), dp(16), dp(24), dp(16))
             isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_SEND
         }
         val round = ImageButton(this).apply {
             setImageResource(R.drawable.ic_mic)
-            setColorFilter(Style.BG)
+            setColorFilter(Style.INK)
             background = crayon(R.drawable.round_blue)
             contentDescription = "Talk or send"
         }
@@ -328,8 +333,8 @@ class MainActivity : Activity() {
     }
 
     private fun showChat(chat: List<History.Entry>) = showPage(History.stamp(chat.first().time)) {
-        for (e in chat) addView(label(e.text, 16f, if (e.mine) Style.BG else Style.TEXT).apply {
-            background = crayon(if (e.mine) R.drawable.pill_blue else R.drawable.pill_dark)
+        for (e in chat) addView(label(e.text, 16f, if (e.mine) Style.INK else Style.TEXT).apply {
+            background = crayon(if (e.mine) R.drawable.pill_blue else Style.pill)
             setPadding(dp(20), dp(12), dp(20), dp(12))
             maxWidth = resources.displayMetrics.widthPixels * 3 / 4
         }, LinearLayout.LayoutParams(-2, -2).apply {
@@ -347,7 +352,7 @@ class MainActivity : Activity() {
     private fun row(title: String, detail: TextView, extra: View? = null, tap: (() -> Unit)? = null) =
         LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            background = crayon(R.drawable.card)
+            background = crayon(Style.card)
             setPadding(dp(22), dp(16), dp(22), dp(16))
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
@@ -416,6 +421,14 @@ class MainActivity : Activity() {
             })
             addView(row("Screen brightness", brightState) {
                 startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, pack))
+            })
+            addView(heading("how I look"))
+            val choices = listOf("auto", "day", "evening", "night")
+            val chosen = Style.choice(this@MainActivity)
+            addView(row("Sky", detail(if (chosen == "auto") "Follows the time of day. Tap to change."
+                else "Always $chosen. Tap to change.")) {
+                Style.choose(this@MainActivity, choices[(choices.indexOf(chosen) + 1) % choices.size])
+                recreate()
             })
             addView(heading("about"))
             addView(row("Your privacy", detail("Actions and the on-phone brain stay on this phone. With Offline hearing on, your voice does too; with Google, it may not. With your own AI key, chat goes to that service.")))
@@ -618,6 +631,8 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // The sky may have moved on while Breezy was away
+        if (Style.now(this) != Style.phase) recreate()
         greeting.text = userName()?.let { "HI ${it.uppercase()}" } ?: "HI THERE"
         WakeService.appVisible = true
         WakeService.instance?.pause()

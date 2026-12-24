@@ -26,7 +26,7 @@ class ListenBar(
     private val onRest: () -> Unit,
     /** The bar wants the mic back. */
     private val onWakeUp: () -> Unit
-) : LinearLayout(context) {
+) : LinearLayout(context.also { Style.use(it) }) {
     private val idleAfter = 3 * 60 * 1000L
     private val face = FaceView(context)
     private val words = TextView(context).apply {
