@@ -13,10 +13,17 @@ jobs:
         with:
           gradle-version: 8.10.2
       # Keep one signing key, so a new build installs over the old one
+      # One signing key for every build, so updates install over the old app
       - uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: debug-keystore-v1
+          path: signing/breezy-test.keystore
+          key: signing-key-v2
+      - run: |
+          mkdir -p signing
+          [ -f signing/breezy-test.keystore ] || keytool -genkeypair -keystore signing/breezy-test.keystore \
+            -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Breezy Test"
+          keytool -list -keystore signing/breezy-test.keystore -storepass android | grep -i fingerprint
       - name: Get the wake word engine and model (Apache 2.0)
         run: |
           set -e

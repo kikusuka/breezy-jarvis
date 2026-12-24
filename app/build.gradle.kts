@@ -3,6 +3,14 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 android {
+    signingConfigs {
+        getByName("debug") {
+            storeFile = rootProject.file("signing/breezy-test.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
     namespace = "app.breezy.test"
     compileSdk = 35
     defaultConfig {
@@ -11,8 +19,8 @@ android {
         // 34 for this sideloaded test: newer targets change how apps control DND
         targetSdk = 34
         ndk { abiFilters += "arm64-v8a" }
-        versionCode = 19
-        versionName = "0.19"
+        versionCode = 20
+        versionName = "0.20"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

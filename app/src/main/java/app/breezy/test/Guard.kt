@@ -25,7 +25,8 @@ private val phoneTopics = Regex(
  * Without JSON (strict), it also must not talk about phone controls at all.
  */
 private fun chatOnly(text: String, strict: Boolean = false): String {
-    val t = text.trim().take(220)
+    // The small model sometimes writes a line break as two characters, or quotes itself
+    val t = text.replace("\\n", " ").trim().removeSurrounding("\"").trim().take(220)
     return when {
         t.isEmpty() -> "Okay."
         (claimsDone.containsMatchIn(t) && (phoneTopics.containsMatchIn(t) || ownClaim.containsMatchIn(t))) || (strict && phoneTopics.containsMatchIn(t)) ->
