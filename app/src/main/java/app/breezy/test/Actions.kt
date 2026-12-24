@@ -41,6 +41,9 @@ class Actions(private val context: Context, private val askPhoneAccess: () -> Un
             is Command.Open -> open(command.app)
             is Command.Ask -> command.question
             Command.EndCall -> endCall()
+            is Command.Remember -> remember(command.text)
+            is Command.Recall -> recall(command.query)
+            is Command.Forget -> forget(command.query)
             is Command.Call -> call(command.name, command.direct)
             is Command.Message -> message(command.name, command.text)
             is Command.Event -> event(command)
@@ -215,6 +218,28 @@ class Actions(private val context: Context, private val askPhoneAccess: () -> Un
             .putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, false))
         val day = SimpleDateFormat("EEEE d MMMM, h:mm a", Locale.US).format(start.time)
         return "${e.title}, $day. Check it and tap save."
+    }
+
+    private fun remember(text: String): String {
+        if (tooSecret(text)) return "I don't store passwords, codes or card numbers."
+        Memory.add(context, text)
+        return "I'll remember that."
+    }
+
+    private fun recall(query: String): String {
+        val notes = Memory.all(context)
+        val found = if (query.isEmpty()) notes.asReversed() else findMemories(query, notes)
+        if (found.isEmpty()) return "You haven't told me anything about that."
+        return "You told me: ${found.take(3).joinToString(". ")}."
+    }
+
+    private fun forget(query: String): String {
+        val found = findMemories(query, Memory.all(context))
+        return when (found.size) {
+            0 -> "I have nothing saved about that."
+            1 -> { Memory.remove(context, found[0]); "Forgotten: ${found[0]}." }
+            else -> "I have ${found.size} notes like that. Delete the right one in Settings, under Memory."
+        }
     }
 
     private fun endCall(): String {

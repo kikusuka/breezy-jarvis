@@ -48,6 +48,7 @@ class MainActivity : Activity() {
     private lateinit var earsState: TextView
     private lateinit var speedState: TextView
     private lateinit var cloudState: TextView
+    private lateinit var memoryState: TextView
     private var learning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -191,6 +192,7 @@ class MainActivity : Activity() {
         earsState = detail()
         speedState = detail()
         cloudState = detail()
+        memoryState = detail()
         val pack = Uri.parse("package:$packageName")
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -207,6 +209,7 @@ class MainActivity : Activity() {
             addView(heading("BRAIN"))
             addView(row("On-phone brain", brainState) { brain() })
             addView(row("Your own AI key", cloudState) { cloudDialog() })
+            addView(row("Memory", memoryState) { memoryDialog() })
             addView(heading("ACCESS"))
             addView(row("Show over other apps", overlayState) {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pack))
@@ -260,6 +263,7 @@ class MainActivity : Activity() {
             .all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED })
         showEars()
         speedState.text = Timing.summary()
+        memoryState.text = "${Memory.all(this).size} saved. Tap to see or delete."
         cloudState.text = if (Cloud.on(this)) "On: ${Cloud.model(this)}. Chat is sent to this service."
             else "Off. Tap to use a bigger model."
         if (!learning) voiceState.text =
@@ -325,6 +329,20 @@ class MainActivity : Activity() {
             .setNegativeButton("Cancel", null)
             .setNeutralButton("Remove") { _, _ -> Cloud.forget(this); showState() }
             .show()
+    }
+
+    private fun memoryDialog() {
+        val notes = Memory.all(this).asReversed()
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(if (notes.isEmpty()) "Nothing saved yet" else "Tap one to delete it")
+            .setItems(notes.toTypedArray()) { _, i ->
+                Memory.remove(this, notes[i])
+                showState()
+                memoryDialog()
+            }
+            .setNegativeButton("Close", null)
+        if (notes.isNotEmpty()) dialog.setNeutralButton("Delete all") { _, _ -> Memory.clear(this); showState() }
+        dialog.show()
     }
 
     private fun showEars() {

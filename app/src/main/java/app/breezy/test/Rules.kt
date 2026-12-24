@@ -11,6 +11,10 @@ sealed interface Command {
     data class Open(val app: String) : Command
     data class Ask(val question: String) : Command
     object EndCall : Command
+    data class Remember(val text: String) : Command
+    /** An empty query means everything. */
+    data class Recall(val query: String) : Command
+    data class Forget(val query: String) : Command
     /** direct is false when the model suggested it, so you still press call yourself. */
     data class Call(val name: String, val direct: Boolean = true) : Command
     data class Message(val name: String, val text: String) : Command
@@ -29,6 +33,7 @@ private val wake = Regex("^(?:(?:hey|hi|hello|ok|okay) (?:breezy|breezie|breeze|
 private val polite = Regex("^(?:(?:can|could|would|will) you |please )+")
 
 fun parse(input: String): Command {
+    parseMemory(input)?.let { return it }
     val heard = input.lowercase().replace('’', '\'')
         .replace("a.m.", "am").replace("p.m.", "pm").trim().trimEnd('.', '!', '?')
     val t = heard.replaceFirst(wake, "").replaceFirst(polite, "").replace(Regex("(?: (?:for me|please|right now|now))+$"), "")
@@ -177,4 +182,42 @@ fun tidy(heard: String): String {
     t = t.replace(Regex("(?i)\\b([ap]) m\\b"), "$1m")
         .replace(Regex("(?i)\\b(\\d{1,2}) (\\d{2}) ?(am|pm)\\b"), "$1:$2 $3")
     return t.replace(Regex("(?i)\\bhundred percent\\b|\\ba hundred\\b|\\bone hundred\\b"), "100")
+}
+
+private val smallWords = setOf("my", "the", "a", "an", "is", "are", "was", "of", "in", "on", "at", "to", "i", "me",
+    "it", "that", "did", "do", "about", "and", "for")
+
+private fun keywords(text: String) = text.lowercase().replace("'s", "").split(Regex("[^\\p{L}\\p{N}]+"))
+    .filter { it.isNotEmpty() && it !in smallWords }.map { if (it.length > 3) it.removeSuffix("s") else it }.toSet()
+
+/** The saved notes that share the most words with the question, newest first. */
+fun findMemories(query: String, notes: List<String>): List<String> {
+    val wanted = keywords(query)
+    if (wanted.isEmpty()) return emptyList()
+    val scored = notes.asReversed().map { note -> note to keywords(note).count { it in wanted } }
+    val best = scored.maxOfOrNull { it.second } ?: 0
+    // At least half of what was asked about has to be in the note
+    return if (best == 0 || best * 2 < wanted.size) emptyList() else scored.filter { it.second == best }.map { it.first }
+}
+
+/** Passwords, codes and card numbers are never stored. */
+fun tooSecret(text: String) =
+    Regex("(?i)\\b(password|passcode|pin|otp|cvv)\\b").containsMatchIn(text) || text.count { it.isDigit() } >= 12
+
+private fun parseMemory(input: String): Command? {
+    val said = input.trim().trimEnd('.', '!', '?')
+        .replace(Regex("(?i)^(?:(?:hey|hi|ok|okay) (?:breezy|breezie|breeze)|breezy)\\b[, ]*"), "")
+        .replace(Regex("(?i)^(?:please |can you |could you )"), "")
+    fun first(pattern: String) = Regex(pattern, RegexOption.IGNORE_CASE).find(said)
+    first("^(?:remember|make a note|note down)(?: that)? (.+)$")?.let { return Command.Remember(it.groupValues[1]) }
+    first("^forget (?:about |what i said about )?(.+)$")?.let {
+        val what = it.groupValues[1]
+        if (what.lowercase() !in setOf("it", "that", "this")) return Command.Forget(what)
+    }
+    first("^what do you remember(?: about (.+))?$")?.let { return Command.Recall(it.groupValues[1]) }
+    first("^(?:what did i (?:say|tell you) about|where did i (?:keep|put|leave)) (.+)$")?.let {
+        return Command.Recall(it.groupValues[1])
+    }
+    first("^(?:where|when|what|who)(?:'s| is| are) (my .+)$")?.let { return Command.Recall(it.groupValues[1]) }
+    return null
 }
