@@ -4,26 +4,52 @@ import android.content.Context
 
 /** Obvious commands run instantly by the rules. Everything else goes to the brain. */
 object Assistant {
+    private fun name(command: Command) = command.toString().substringBefore('(').substringAfterLast('.').substringBefore('@')
+
     fun handle(context: Context, actions: Actions, said: String, reply: (String) -> Unit) {
+        History.said(context, said, true)
+        Trail.start("Heard: $said")
+        val answer: (String) -> Unit = { words ->
+            History.said(context, words, false)
+            reply(words)
+        }
+        fun act(command: Command) {
+            Trail.add("Doing: ${name(command)}")
+            val result = actions.run(command)
+            if (command !is Command.Ask && command != Command.Unknown) {
+                History.acted(context, "${name(command)}: $result")
+            }
+            Trail.add(result)
+            answer(result)
+        }
         Timing.brain = 0
-        actions.answer(said)?.let { reply(it); return }
+        actions.answer(said)?.let {
+            History.acted(context, "Number choice: $it")
+            Trail.add(it)
+            answer(it)
+            return
+        }
         val quick = parse(said)
         if (quick != Command.Unknown) {
-            reply(actions.run(quick))
+            act(quick)
             return
         }
         val cloud = Cloud.on(context)
         if (!cloud && !Brain.ready(context)) {
-            reply("I don't know that one yet. Download my brain or add your AI key in the app.")
+            answer("I don't know that one yet. Download my brain or add your AI key in the app.")
             return
         }
+        Trail.add(if (cloud) "Thinking with your AI" else "Thinking on this phone")
         val began = System.currentTimeMillis()
         val finish: (Decision) -> Unit = { decision ->
             Timing.brain = System.currentTimeMillis() - began
-            reply(when (decision) {
-                is Decision.Act -> actions.run(decision.command) // the reply says what really happened
-                is Decision.Say -> decision.text
-            })
+            when (decision) {
+                is Decision.Act -> act(decision.command) // the reply says what really happened
+                is Decision.Say -> {
+                    Trail.add("Answered")
+                    answer(decision.text)
+                }
+            }
         }
         if (cloud) Cloud.ask(context, said, finish) else Brain.ask(context, said, finish)
     }

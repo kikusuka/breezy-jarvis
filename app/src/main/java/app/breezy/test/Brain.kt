@@ -89,20 +89,9 @@ object Brain {
         restTimer()
         worker.execute {
             val decision = try {
-                val session = LlmInferenceSession.createFromOptions(
-                    engine(context),
-                    LlmInferenceSession.LlmInferenceSessionOptions.builder()
-                        .setTopK(1)
-                        .setTemperature(0.1f)
-                        .build()
-                )
-                val output = try {
-                    session.addQueryChunk(prompt(said))
-                    session.generateResponse()
-                } finally {
-                    session.close()
-                }
-                decide(said, output)
+                val output = generate(context, prompt(said))
+                if (!output.contains("\"none\"")) decide(said, output)
+                else decide(said, generate(context, chatPrompt(said)))
             } catch (e: Throwable) {
                 Decision.Say("My brain hit a problem: ${e.message}")
             }
@@ -125,6 +114,23 @@ User: how are you
 {"action":"none","say":"Doing well, thanks for asking."}
 User: what is the capital of France
 {"action":"none","say":"Paris."}"""
+
+    private fun generate(context: Context, text: String): String {
+        val session = LlmInferenceSession.createFromOptions(
+            engine(context),
+            LlmInferenceSession.LlmInferenceSessionOptions.builder().setTopK(1).setTemperature(0.1f).build()
+        )
+        return try {
+            session.addQueryChunk(text)
+            session.generateResponse()
+        } finally {
+            session.close()
+        }
+    }
+
+    private fun chatPrompt(said: String) = "<|im_start|>system\nYou are Breezy, a friendly voice assistant. " +
+        "Reply to what the user said in one or two short sentences.<|im_end|>\n<|im_start|>user\n$said<|im_end|>\n" +
+        "<|im_start|>assistant\n"
 
     private fun prompt(said: String) = "<|im_start|>system\n$instructions<|im_end|>\n" +
         "<|im_start|>user\n$said<|im_end|>\n<|im_start|>assistant\n"

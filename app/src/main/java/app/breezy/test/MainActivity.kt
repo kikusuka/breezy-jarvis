@@ -3,6 +3,7 @@ package app.breezy.test
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.graphics.Typeface
 import android.text.InputType
 import android.app.NotificationManager
 import android.content.Intent
@@ -32,8 +33,15 @@ class MainActivity : Activity() {
     private var wakeOn = true
     private lateinit var bar: ListenBar
     private lateinit var actions: Actions
-    private lateinit var chat: LinearLayout
-    private lateinit var chatScroll: ScrollView
+    private lateinit var youSaid: TextView
+    private lateinit var answerText: TextView
+    private lateinit var steps: TextView
+    private lateinit var battery: TextView
+    private lateinit var memoryFree: TextView
+    private lateinit var space: TextView
+    private lateinit var heat: TextView
+    private lateinit var root: FrameLayout
+    private var page: View? = null
     private lateinit var home: View
     private lateinit var settings: View
     private lateinit var wakeSwitch: Switch
@@ -86,19 +94,58 @@ class MainActivity : Activity() {
         }
         home = buildHome()
         settings = buildSettings().apply { visibility = View.GONE }
-        setContentView(FrameLayout(this).apply {
+        root = FrameLayout(this).apply {
             setBackgroundColor(Style.BG)
             addView(home)
             addView(settings)
             addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-        })
+        }
+        setContentView(root)
+    }
+
+    private fun link(words: String, tap: () -> Unit) = label(words, 12f, Style.TEAL).apply {
+        setPadding(dp(14), dp(12), 0, dp(12))
+        setOnClickListener { tap() }
+    }
+
+    private fun tile(value: TextView, name: String) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        background = rounded(Style.SURFACE, 12)
+        setPadding(0, dp(8), 0, dp(8))
+        value.gravity = Gravity.CENTER
+        addView(value)
+        addView(label(name, 10f, Style.MUTED).apply { gravity = Gravity.CENTER; letterSpacing = 0.15f })
+        setOnClickListener { handle("phone status") }
+        layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(3); marginEnd = dp(3) }
+    }
+
+    private fun showHealth() {
+        val h = Health.read(this)
+        battery.text = "${h.battery}%"
+        memoryFree.text = "%.1fG".format(h.ramFree)
+        space.text = "%.0fG".format(h.spaceFree)
+        heat.text = "%.0f°".format(h.heat)
+    }
+
+    private val healthTick = object : Runnable {
+        override fun run() {
+            showHealth()
+            face.postDelayed(this, 5000)
+        }
     }
 
     private fun buildHome(): View {
-        face = FaceView(this).apply { setOnClickListener { listen() } }
-        status = label("", 15f, Style.MUTED).apply { gravity = Gravity.CENTER }
-        chat = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        chatScroll = ScrollView(this).apply { addView(chat) }
+        face = FaceView(this).apply { hud = true; setOnClickListener { listen() } }
+        status = label("", 12f, Style.MUTED).apply { gravity = Gravity.CENTER; letterSpacing = 0.1f }
+        youSaid = label("", 14f, Style.MUTED).apply { gravity = Gravity.CENTER }
+        answerText = label("At your service.", 21f).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0) }
+        steps = label("", 12f, Style.TEAL).apply { typeface = Typeface.MONOSPACE; alpha = 0.8f }
+        Trail.onChange = { runOnUiThread { steps.text = Trail.text() } }
+        battery = label("", 17f)
+        memoryFree = label("", 17f)
+        space = label("", 17f)
+        heat = label("", 17f)
 
         val input = EditText(this).apply {
             hint = "Ask Breezy"
@@ -133,25 +180,96 @@ class MainActivity : Activity() {
 
         val top = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(label("Breezy", 22f), LinearLayout.LayoutParams(0, -2, 1f))
-            addView(label("Settings", 15f, Style.TEAL).apply {
-                setPadding(dp(16), dp(12), 0, dp(12))
-                setOnClickListener { showSettings(true) }
-            })
+            addView(label("BREEZY", 18f).apply { letterSpacing = 0.3f }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(link("CHATS") { showChats() })
+            addView(link("LOG") { showLog() })
+            addView(link("SETTINGS") { showSettings(true) })
         }
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(16), dp(20), dp(16))
+            setPadding(dp(18), dp(14), dp(18), dp(14))
             addView(top)
-            addView(face, LinearLayout.LayoutParams(-1, dp(210)))
+            addView(LinearLayout(this@MainActivity).apply {
+                addView(tile(battery, "BATTERY"))
+                addView(tile(memoryFree, "RAM FREE"))
+                addView(tile(space, "STORAGE"))
+                addView(tile(heat, "TEMP"))
+            })
+            addView(face, LinearLayout.LayoutParams(-1, dp(270)).apply { topMargin = dp(8) })
             addView(status, LinearLayout.LayoutParams(-1, -2))
-            addView(chatScroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(12) })
+            addView(ScrollView(this@MainActivity).apply {
+                addView(LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(0, dp(12), 0, 0)
+                    addView(youSaid, LinearLayout.LayoutParams(-1, -2))
+                    addView(answerText, LinearLayout.LayoutParams(-1, -2))
+                })
+            }, LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(steps, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
             addView(LinearLayout(this@MainActivity).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 addView(input, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
                 addView(round, LinearLayout.LayoutParams(dp(56), dp(56)))
             })
         }
+    }
+
+    /** A full-screen list on top of home, used for chats and the log. */
+    private fun showPage(title: String, content: LinearLayout.() -> Unit) {
+        closePage()
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(16), dp(20), dp(32))
+            addView(label("\u2039  $title", 22f).apply {
+                setPadding(0, 0, 0, dp(12))
+                setOnClickListener { closePage() }
+            })
+            content()
+        }
+        page = ScrollView(this).apply {
+            setBackgroundColor(Style.BG)
+            isClickable = true
+            addView(list)
+        }
+        root.addView(page, root.indexOfChild(bar))
+    }
+
+    private fun closePage() {
+        page?.let { root.removeView(it) }
+        page = null
+    }
+
+    private fun showChats() = showPage("Chats") {
+        val sessions = History.sessions(this@MainActivity)
+        if (sessions.isEmpty()) addView(detail("No chats yet."))
+        for (chat in sessions.take(100)) {
+            val first = chat.firstOrNull { it.mine } ?: chat.first()
+            addView(row(first.text.take(60), detail("${History.stamp(chat.first().time)}  ·  ${chat.size} messages")) {
+                showChat(chat)
+            })
+        }
+        if (sessions.isNotEmpty()) addView(link("DELETE ALL CHATS AND LOGS") {
+            AlertDialog.Builder(this@MainActivity).setMessage("Delete every saved chat and the action log?")
+                .setPositiveButton("Delete") { _, _ -> History.clear(this@MainActivity); showChats() }
+                .setNegativeButton("Cancel", null).show()
+        })
+    }
+
+    private fun showChat(chat: List<History.Entry>) = showPage(History.stamp(chat.first().time)) {
+        for (e in chat) addView(label(e.text, 16f, if (e.mine) Style.BG else Style.TEXT).apply {
+            background = rounded(if (e.mine) Style.TEAL else Style.SURFACE, 18)
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            maxWidth = resources.displayMetrics.widthPixels * 3 / 4
+        }, LinearLayout.LayoutParams(-2, -2).apply {
+            gravity = if (e.mine) Gravity.END else Gravity.START
+            bottomMargin = dp(8)
+        })
+    }
+
+    private fun showLog() = showPage("Action log") {
+        val done = History.actions(this@MainActivity).asReversed()
+        if (done.isEmpty()) addView(detail("Nothing done yet."))
+        for (e in done.take(200)) addView(row(e.text, detail(History.stamp(e.time))))
     }
 
     private fun row(title: String, detail: TextView, extra: View? = null, tap: (() -> Unit)? = null) =
@@ -249,6 +367,7 @@ class MainActivity : Activity() {
     @Deprecated("simple back handling is enough here")
     override fun onBackPressed() {
         if (bar.isOpen) bar.close()
+        else if (page != null) closePage()
         else if (settings.visibility == View.VISIBLE) showSettings(false)
         else @Suppress("DEPRECATION") super.onBackPressed()
     }
@@ -276,16 +395,11 @@ class MainActivity : Activity() {
     }
 
     private fun say(words: String, mine: Boolean) {
-        val bubble = label(words, 16f, if (mine) Style.BG else Style.TEXT).apply {
-            background = rounded(if (mine) Style.TEAL else Style.SURFACE, 18)
-            setPadding(dp(16), dp(10), dp(16), dp(10))
-            maxWidth = resources.displayMetrics.widthPixels * 3 / 4
-        }
-        chat.addView(bubble, LinearLayout.LayoutParams(-2, -2).apply {
-            gravity = if (mine) Gravity.END else Gravity.START
-            bottomMargin = dp(8)
-        })
-        chatScroll.post { chatScroll.fullScroll(ScrollView.FOCUS_DOWN) }
+        if (mine) {
+            youSaid.text = words
+            answerText.text = "…"
+        } else answerText.text = words
+        showHealth()
     }
 
     private fun handle(said: String, done: (String) -> Unit = {}) {
@@ -433,6 +547,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        face.post(healthTick)
         WakeService.appVisible = true
         WakeService.instance?.pause()
         // Let spoken replies finish before the mic opens again
@@ -449,6 +564,7 @@ class MainActivity : Activity() {
         wake.stop()
         WakeService.appVisible = false
         face.postDelayed({ if (!WakeService.appVisible) WakeService.instance?.resume() }, 1000)
+        face.removeCallbacks(healthTick)
         super.onPause()
     }
 

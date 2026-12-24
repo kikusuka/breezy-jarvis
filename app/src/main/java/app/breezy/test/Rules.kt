@@ -11,6 +11,7 @@ sealed interface Command {
     data class Open(val app: String) : Command
     data class Ask(val question: String) : Command
     object EndCall : Command
+    object PhoneHealth : Command
     data class Remember(val text: String) : Command
     /** An empty query means everything. */
     data class Recall(val query: String) : Command
@@ -33,6 +34,7 @@ private val wake = Regex("^(?:(?:hey|hi|hello|ok|okay) (?:breezy|breezie|breeze|
 private val polite = Regex("^(?:(?:can|could|would|will) you |please )+")
 
 fun parse(input: String): Command {
+    if (healthQuestion.containsMatchIn(input)) return Command.PhoneHealth
     parseMemory(input)?.let { return it }
     val heard = input.lowercase().replace('’', '\'')
         .replace("a.m.", "am").replace("p.m.", "pm").trim().trimEnd('.', '!', '?')
@@ -221,3 +223,6 @@ private fun parseMemory(input: String): Command? {
     first("^(?:where|when|what|who)(?:'s| is| are) (my .+)$")?.let { return Command.Recall(it.groupValues[1]) }
     return null
 }
+
+private val healthQuestion = Regex("(?i)\\b(phone health|health of (?:my|the) phone|phone status|system status|status report|diagnostics)\\b|" +
+    "\\bhow(?:'s| is) (?:my|the) (?:phone|battery)\\b|\\b(?:what's|what is|how much|check)(?: is)? (?:my |the )?(?:battery|storage|ram)\\b")

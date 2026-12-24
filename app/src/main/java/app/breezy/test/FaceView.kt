@@ -23,6 +23,9 @@ class FaceView(context: Context) : View(context) {
     /** How loud the voice is right now, 0 to 1. Used while listening. */
     var level = 0f
 
+    /** Draws the turning instrument rings around the face, for the home screen. */
+    var hud = false
+
     private val logo = BitmapFactory.decodeResource(resources, R.drawable.logo_fg)
     private val art = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -68,6 +71,27 @@ class FaceView(context: Context) : View(context) {
         glow.alpha = (255 * strength).toInt()
         canvas.drawCircle(x, y, size / 2f, glow)
 
+        if (hud) {
+            val speed = if (mood == Mood.THINKING) 4f else 1f
+            val turn = (t % 36000) / 100f * speed
+            line.color = Style.TEAL
+            for ((i, r) in floatArrayOf(0.43f, 0.47f, 0.495f).withIndex()) {
+                box.set(x - size * r, y - size * r, x + size * r, y + size * r)
+                line.strokeWidth = size * floatArrayOf(0.004f, 0.012f, 0.003f)[i]
+                line.alpha = (intArrayOf(110, 170, 70)[i] * (0.6f + 0.4f * smooth)).toInt()
+                val dir = if (i == 1) -1 else 1
+                for (part in 0 until 3) canvas.drawArc(box, turn * dir + part * 120f, floatArrayOf(96f, 40f, 112f)[i], false, line)
+            }
+            line.strokeWidth = size * 0.003f
+            line.alpha = 90
+            for (k in 0 until 60) {
+                val angle = k / 60f * 2 * PI + smooth
+                val inner = size * if (k % 5 == 0) 0.375f else 0.39f
+                val cx = kotlin.math.cos(angle).toFloat()
+                val cy = sin(angle).toFloat()
+                canvas.drawLine(x + cx * inner, y + cy * inner, x + cx * size * 0.405f, y + cy * size * 0.405f, line)
+            }
+        }
         if (mood == Mood.THINKING) {
             line.color = Style.TEAL
             line.strokeWidth = size * 0.02f
@@ -91,7 +115,7 @@ class FaceView(context: Context) : View(context) {
             else -> 1f + 0.015f * wave(t, 4000)
         }
         // The logo file has space around it, so it is drawn larger than the circle it fills
-        val half = size * 1.2f * grow / 2f
+        val half = size * (if (hud) 0.82f else 1.2f) * grow / 2f
         val lift = if (mood == Mood.OFF) 0f else size * 0.012f * wave(t, 3000)
         box.set(x - half, y - half + lift, x + half, y + half + lift)
         art.alpha = if (mood == Mood.OFF) 110 else 255

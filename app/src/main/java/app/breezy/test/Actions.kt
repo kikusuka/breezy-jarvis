@@ -41,6 +41,7 @@ class Actions(private val context: Context, private val askPhoneAccess: () -> Un
             is Command.Open -> open(command.app)
             is Command.Ask -> command.question
             Command.EndCall -> endCall()
+            Command.PhoneHealth -> Health.read(context).report()
             is Command.Remember -> remember(command.text)
             is Command.Recall -> recall(command.query)
             is Command.Forget -> forget(command.query)
