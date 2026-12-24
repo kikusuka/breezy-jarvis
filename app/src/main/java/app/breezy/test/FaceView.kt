@@ -54,7 +54,7 @@ class FaceView(context: Context) : View(context) {
         smooth += (level - smooth) * 0.25f
 
         val half = size * (if (onCloud) 0.40f else 0.47f)
-        var y = height * (if (onCloud) 0.44f else 0.5f) + size * 0.025f * wave(t, 3200)
+        var y = height * (if (onCloud) 0.42f else 0.5f) + size * 0.025f * wave(t, 3200)
         var wide = 1f
         var tall = 1f
         var tilt = 0f
@@ -73,9 +73,9 @@ class FaceView(context: Context) : View(context) {
         canvas.restore()
 
         if (onCloud) {
-            val w = size * 0.66f
+            val w = size * 0.58f
             val cx = x + size * 0.02f * wave(t, 5000)
-            box.set(cx - w / 2f, height * 0.93f - w * 0.576f, cx + w / 2f, height * 0.93f)
+            box.set(cx - w / 2f, height - w * 0.606f, cx + w / 2f, height.toFloat())
             art.alpha = 255
             canvas.drawBitmap(cloud, null, box, art)
         }

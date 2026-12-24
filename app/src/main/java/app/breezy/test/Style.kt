@@ -15,17 +15,11 @@ object Style {
     const val TEAL = 0xFF8CC8F0.toInt()
     const val BLUE = 0xFF72A9EA.toInt()
     const val TEXT = 0xFFF3ECE0.toInt()
-    const val MUTED = 0xFF9FB0CF.toInt()
+    const val MUTED = 0xFFC3D0EA.toInt()
 }
 
-private var faces: Pair<Typeface, Typeface>? = null
-fun Context.font(bold: Boolean = false): Typeface {
-    val f = faces ?: Pair(
-        Typeface.createFromAsset(assets, "font/ComicRelief-Regular.ttf"),
-        Typeface.createFromAsset(assets, "font/ComicRelief-Bold.ttf")
-    ).also { faces = it }
-    return if (bold) f.second else f.first
-}
+fun Context.font(bold: Boolean = false): Typeface =
+    resources.getFont(if (bold) R.font.comic_bold else R.font.comic)
 
 /** A crayon drawing used as a background, without its pixel size pushing the layout around. */
 fun Context.crayon(res: Int): Drawable = object : BitmapDrawable(resources, BitmapFactory.decodeResource(resources, res)) {

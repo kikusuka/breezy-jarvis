@@ -20,7 +20,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
-import android.widget.PopupMenu
+import android.widget.PopupWindow
 import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -99,10 +99,7 @@ class MainActivity : Activity() {
         settings = buildSettings().apply { visibility = View.GONE }
         root = FrameLayout(this).apply {
             setBackgroundColor(Style.BG)
-            addView(ImageView(this@MainActivity).apply {
-                setImageResource(R.drawable.sky)
-                scaleType = ImageView.ScaleType.CENTER_CROP
-            })
+            addView(sky())
             addView(home)
             addView(settings)
             addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
@@ -132,6 +129,24 @@ class MainActivity : Activity() {
         if (face.layoutParams.height != tall) face.layoutParams = face.layoutParams.apply { height = tall }
     }
 
+    private fun sky() = ImageView(this).apply {
+        setImageResource(R.drawable.sky)
+        scaleType = ImageView.ScaleType.CENTER_CROP
+    }
+
+    /** A scrolling screen with the sky standing still behind it. */
+    private fun skyPage(content: View) = FrameLayout(this).apply {
+        isClickable = true
+        addView(sky())
+        addView(ScrollView(this@MainActivity).apply { addView(content) })
+    }
+
+    private fun title(words: String, back: () -> Unit) = label("\u2039  $words", 26f).apply {
+        typeface = font(true)
+        setPadding(0, dp(4), 0, dp(10))
+        setOnClickListener { back() }
+    }
+
     private fun link(words: String, tap: () -> Unit) = label(words, 12f, Style.TEAL).apply {
         setPadding(dp(14), dp(12), 0, dp(12))
         setOnClickListener { tap() }
@@ -150,17 +165,23 @@ class MainActivity : Activity() {
     }
 
     private fun menu(anchor: View) {
-        PopupMenu(this, anchor).apply {
-            listOf("Chats", "Action log", "Settings").forEachIndexed { i, name -> menu.add(0, i, i, name) }
-            setOnMenuItemClickListener {
-                when (it.itemId) {
-                    0 -> showChats()
-                    1 -> showLog()
-                    else -> showSettings(true)
-                }
-                true
-            }
-        }.show()
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(10), dp(10), dp(4))
+        }
+        val popup = PopupWindow(list, dp(190), -2, true)
+        fun item(name: String, open: () -> Unit) = list.addView(label(name, 16f).apply {
+            background = crayon(R.drawable.pill_dark)
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            setOnClickListener { popup.dismiss(); open() }
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+        item("chats") { showChats() }
+        item("action log") { showLog() }
+        item("settings") { showSettings(true) }
+        popup.setBackgroundDrawable(rounded(0xF2172440.toInt(), 28))
+        popup.elevation = dp(8).toFloat()
+        popup.showAsDropDown(anchor, 0, 0, Gravity.END)
     }
 
     private fun bubble(words: String, mine: Boolean): TextView {
@@ -182,7 +203,7 @@ class MainActivity : Activity() {
     private fun buildHome(): View {
         face = FaceView(this).apply { onCloud = true; setOnClickListener { listen() } }
         status = label("", 13f, Style.MUTED).apply { gravity = Gravity.CENTER }
-        greeting = label("hi there", 30f).apply { gravity = Gravity.CENTER; typeface = font(true) }
+        greeting = label("HI THERE", 30f).apply { gravity = Gravity.CENTER; typeface = font(true) }
         question = label("what's on your mind?", 16f, Style.MUTED).apply { gravity = Gravity.CENTER }
         steps = label("", 12f, Style.TEAL).apply { gravity = Gravity.CENTER; isSingleLine = true }
         Trail.onChange = { runOnUiThread { steps.text = Trail.last() } }
@@ -278,17 +299,10 @@ class MainActivity : Activity() {
         val list = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(16), dp(20), dp(32))
-            addView(label("\u2039  $title", 22f).apply {
-                setPadding(0, 0, 0, dp(12))
-                setOnClickListener { closePage() }
-            })
+            addView(title(title) { closePage() })
             content()
         }
-        page = ScrollView(this).apply {
-            setBackgroundColor(Style.BG)
-            isClickable = true
-            addView(list)
-        }
+        page = skyPage(list)
         root.addView(page, root.indexOfChild(bar))
     }
 
@@ -315,8 +329,8 @@ class MainActivity : Activity() {
 
     private fun showChat(chat: List<History.Entry>) = showPage(History.stamp(chat.first().time)) {
         for (e in chat) addView(label(e.text, 16f, if (e.mine) Style.BG else Style.TEXT).apply {
-            background = rounded(if (e.mine) Style.TEAL else Style.SURFACE, 18)
-            setPadding(dp(16), dp(10), dp(16), dp(10))
+            background = crayon(if (e.mine) R.drawable.pill_blue else R.drawable.pill_dark)
+            setPadding(dp(20), dp(12), dp(20), dp(12))
             maxWidth = resources.displayMetrics.widthPixels * 3 / 4
         }, LinearLayout.LayoutParams(-2, -2).apply {
             gravity = if (e.mine) Gravity.END else Gravity.START
@@ -333,8 +347,8 @@ class MainActivity : Activity() {
     private fun row(title: String, detail: TextView, extra: View? = null, tap: (() -> Unit)? = null) =
         LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            background = rounded(Style.SURFACE, 18)
-            setPadding(dp(18), dp(14), dp(18), dp(14))
+            background = crayon(R.drawable.card)
+            setPadding(dp(22), dp(16), dp(22), dp(16))
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(label(title, 16f))
@@ -347,7 +361,10 @@ class MainActivity : Activity() {
 
     private fun detail(words: String = "") = label(words, 13f, Style.MUTED)
 
-    private fun heading(words: String) = label(words, 13f, Style.TEAL).apply { setPadding(dp(4), dp(14), 0, dp(8)) }
+    private fun heading(words: String) = label(words, 17f, Style.TEXT).apply {
+        typeface = font(true)
+        setPadding(dp(6), dp(20), 0, dp(10))
+    }
 
     private fun buildSettings(): View {
         wakeSwitch = Switch(this).apply {
@@ -373,22 +390,26 @@ class MainActivity : Activity() {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(16), dp(20), dp(32))
-            addView(label("\u2039  Settings", 22f).apply {
-                setPadding(0, 0, 0, dp(12))
-                setOnClickListener { showSettings(false) }
-            })
-            addView(heading("LISTENING"))
-            addView(row("Hey Breezy in this app", detail("Listens while Breezy is open"), wakeSwitch))
-            addView(row("Hey Breezy everywhere", detail("Home screen and other apps"), homeSwitch))
+            addView(title("settings") { showSettings(false) })
+            addView(FaceView(this@MainActivity), LinearLayout.LayoutParams(-1, dp(110)))
+            addView(heading("talking to me"))
+            addView(row("Hey Breezy in this app", detail("I listen while I'm open"), wakeSwitch))
+            addView(row("Hey Breezy everywhere", detail("Home screen and other apps too"), homeSwitch))
             addView(row("Only my voice", voiceState) { myVoice() })
             addView(row("Offline hearing", earsState) { ears() })
-            addView(heading("BRAIN"))
+            addView(heading("how I think"))
             addView(row("On-phone brain", brainState) { brain() })
             addView(row("Your own AI key", cloudState) { cloudDialog() })
-            addView(row("Memory", memoryState) { memoryDialog() })
-            addView(heading("ACCESS"))
+            addView(row("What I remember", memoryState) { memoryDialog() })
+            addView(heading("what I can touch"))
             addView(row("Show over other apps", overlayState) {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pack))
+            })
+            addView(row("Calls", phoneState) {
+                requestPermissions(arrayOf(Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.CALL_PHONE), 2)
+            })
+            addView(row("Contacts", contactState) {
+                requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 5)
             })
             addView(row("Do not disturb", dndState) {
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
@@ -396,24 +417,12 @@ class MainActivity : Activity() {
             addView(row("Screen brightness", brightState) {
                 startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, pack))
             })
-            addView(row("Making and ending calls", phoneState) {
-                requestPermissions(arrayOf(Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.CALL_PHONE), 2)
-            })
-            addView(row("Contacts, for calls and messages", contactState) {
-                requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 5)
-            })
-            addView(heading("SPEED"))
-            addView(row("Last command", speedState))
-            addView(heading("CREDITS"))
-            addView(detail("Voice: \"Jenny\" (Dioco Jenny TTS dataset), run with Piper and sherpa-onnx. Speech recognition: NVIDIA Parakeet TDT 0.6B v2 (CC BY 4.0) and Silero VAD. Font: Comic Relief (SIL Open Font License)."))
-            addView(heading("PRIVACY"))
-            addView(detail("Actions and the brain run on this phone. With Offline hearing on, your voice never leaves it. With Google, it may."))
+            addView(heading("about"))
+            addView(row("Your privacy", detail("Actions and the on-phone brain stay on this phone. With Offline hearing on, your voice does too; with Google, it may not. With your own AI key, chat goes to that service.")))
+            addView(row("Last command speed", speedState))
+            addView(row("Credits", detail("Voice: \"Jenny\" (Dioco Jenny TTS dataset), run with Piper and sherpa-onnx. Speech recognition: NVIDIA Parakeet TDT 0.6B v2 (CC BY 4.0) and Silero VAD. Font: Comic Relief (SIL Open Font License).")))
         }
-        return ScrollView(this).apply {
-            setBackgroundColor(Style.BG)
-            isClickable = true
-            addView(page)
-        }
+        return skyPage(page)
     }
 
     private fun showSettings(show: Boolean) {
@@ -609,7 +618,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        greeting.text = userName()?.let { "hi $it" } ?: "hi there"
+        greeting.text = userName()?.let { "HI ${it.uppercase()}" } ?: "HI THERE"
         WakeService.appVisible = true
         WakeService.instance?.pause()
         // Let spoken replies finish before the mic opens again

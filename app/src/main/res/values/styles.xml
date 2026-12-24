@@ -1,0 +1,19 @@
+<resources>
+    <style name="Breezy" parent="android:Theme.Material.NoActionBar">
+        <item name="android:fontFamily">@font/comic</item>
+        <item name="android:colorAccent">#8CC8F0</item>
+        <item name="android:colorControlActivated">#8CC8F0</item>
+        <item name="android:windowBackground">@color/icon_bg</item>
+        <item name="android:textColorPrimary">#F3ECE0</item>
+        <item name="android:textColorSecondary">#C3D0EA</item>
+        <item name="android:alertDialogTheme">@style/BreezyDialog</item>
+    </style>
+    <style name="BreezyDialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:fontFamily">@font/comic</item>
+        <item name="android:colorAccent">#8CC8F0</item>
+        <item name="android:textColorPrimary">#F3ECE0</item>
+        <item name="android:textColorSecondary">#C3D0EA</item>
+        <item name="android:textColorHint">#9FB0CF</item>
+        <item name="android:windowBackground">@drawable/dialog_bg</item>
+    </style>
+</resources>
