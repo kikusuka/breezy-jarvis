@@ -2,6 +2,10 @@ package app.breezy.test
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
+import android.graphics.PixelFormat
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -18,7 +22,29 @@ class HandsService : AccessibilityService() {
     override fun onServiceConnected() { instance = this }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
     override fun onInterrupt() = Hands.cancel()
+    private var stop: View? = null
+
+    /** A stop button that stays on top while a task runs. Null removes it. */
+    fun showStop(onStop: (() -> Unit)?) {
+        val windows = getSystemService(WindowManager::class.java)
+        stop?.let { windows.removeView(it) }
+        stop = null
+        if (onStop == null) return
+        val button = label("\u25A0  stop Breezy", 15f, Style.INK).apply {
+            background = rounded(0xFFF2A7B0.toInt(), 24)
+            setPadding(dp(18), dp(10), dp(18), dp(10))
+            setOnClickListener { onStop() }
+        }
+        val place = WindowManager.LayoutParams(-2, -2, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT)
+        place.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        place.y = dp(40)
+        windows.addView(button, place)
+        stop = button
+    }
+
     override fun onDestroy() {
+        showStop(null)
         instance = null
         super.onDestroy()
     }
@@ -173,18 +199,18 @@ object Hands {
     }
 
     /** The app you're looking at. Breezy's own windows don't count. */
-    private fun screen(service: HandsService): AccessibilityNodeInfo? = service.windows
+    internal fun screen(service: HandsService): AccessibilityNodeInfo? = service.windows
         .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
         .sortedByDescending { it.layer }
         .mapNotNull { it.root }
         .firstOrNull()
         ?.takeIf { it.packageName?.toString() != service.packageName }
 
-    private fun appName(context: Context, packageName: String): String = try {
+    internal fun appName(context: Context, packageName: String): String = try {
         context.packageManager.let { it.getApplicationLabel(it.getApplicationInfo(packageName, 0)).toString() }
     } catch (e: Exception) { "" }
 
-    private fun all(root: AccessibilityNodeInfo): List<AccessibilityNodeInfo> {
+    internal fun all(root: AccessibilityNodeInfo): List<AccessibilityNodeInfo> {
         val found = mutableListOf<AccessibilityNodeInfo>()
         val queue = ArrayDeque(listOf(root))
         while (queue.isNotEmpty() && found.size < 1500) {
@@ -195,7 +221,7 @@ object Hands {
         return found
     }
 
-    private fun words(node: AccessibilityNodeInfo) =
+    internal fun words(node: AccessibilityNodeInfo) =
         listOfNotNull(node.text, node.contentDescription, node.hintText).joinToString(" ")
 
     private fun find(nodes: List<AccessibilityNodeInfo>, label: String): AccessibilityNodeInfo? {
@@ -206,7 +232,7 @@ object Hands {
             ?: seen.firstOrNull { n -> texts(n).any { whole.containsMatchIn(it) } }
     }
 
-    private fun clickable(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+    internal fun clickable(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         var current: AccessibilityNodeInfo? = node
         repeat(6) {
             val n = current ?: return null

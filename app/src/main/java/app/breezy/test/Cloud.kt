@@ -31,6 +31,35 @@ object Cloud {
 
     fun forget(context: Context) = prefs(context).edit().clear().apply()
 
+    /** One turn of a longer task. Gives the reply, or null and what went wrong. */
+    fun chat(context: Context, messages: JSONArray, done: (String?, String) -> Unit) {
+        val address = url(context) + "/chat/completions"
+        val body = JSONObject().put("model", model(context)).put("messages", messages).toString()
+        val secret = key(context)
+        val main = Handler(Looper.getMainLooper())
+        Thread {
+            var reply: String? = null
+            var problem = "I couldn't reach your AI service."
+            try {
+                val link = URL(address).openConnection() as HttpURLConnection
+                link.instanceFollowRedirects = false // never send the key anywhere else
+                link.connectTimeout = 10000
+                link.readTimeout = 45000
+                link.requestMethod = "POST"
+                link.doOutput = true
+                link.setRequestProperty("Content-Type", "application/json")
+                link.setRequestProperty("Authorization", "Bearer $secret")
+                link.outputStream.use { it.write(body.toByteArray()) }
+                if (link.responseCode != 200) problem = "Your AI service said no, error ${link.responseCode}."
+                else reply = JSONObject(link.inputStream.bufferedReader().use { it.readText() })
+                    .getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
+            } catch (e: Exception) {
+                // the message above says enough
+            }
+            main.post { done(reply, problem) }
+        }.start()
+    }
+
     fun ask(context: Context, said: String, done: (Decision) -> Unit) {
         val address = url(context) + "/chat/completions"
         val name = model(context)

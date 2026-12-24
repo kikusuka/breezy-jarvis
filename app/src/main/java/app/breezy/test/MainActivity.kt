@@ -60,6 +60,7 @@ class MainActivity : Activity() {
     private lateinit var earsState: TextView
     private lateinit var speedState: TextView
     private lateinit var cloudState: TextView
+    private lateinit var agentState: TextView
     private lateinit var memoryState: TextView
     private var learning = false
 
@@ -392,6 +393,7 @@ class MainActivity : Activity() {
         earsState = detail()
         speedState = detail()
         cloudState = detail()
+        agentState = detail()
         memoryState = detail()
         val pack = Uri.parse("package:$packageName")
         val page = LinearLayout(this).apply {
@@ -408,6 +410,7 @@ class MainActivity : Activity() {
             addView(row("On-phone brain", brainState) { brain() })
             addView(row("Your own AI key", cloudState) { cloudDialog() })
             addView(row("What I remember", memoryState) { memoryDialog() })
+            addView(row("Open-ended tasks", agentState) { openTasks() })
             addView(heading("what I can touch"))
             addView(row("Use apps for me", handsState) {
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
@@ -436,7 +439,7 @@ class MainActivity : Activity() {
                 recreate()
             })
             addView(heading("about"))
-            addView(row("Your privacy", detail("Actions and the on-phone brain stay on this phone. With Offline hearing on, your voice does too; with Google, it may not. With your own AI key, chat goes to that service.")))
+            addView(row("Your privacy", detail("Actions and the on-phone brain stay on this phone. With Offline hearing on, your voice does too; with Google, it may not. With your own AI key, chat goes to that service. With Open-ended tasks on, so does the text on screens I work with.")))
             addView(row("Last command speed", speedState))
             addView(row("Credits", detail("Voice: \"Jenny\" (Dioco Jenny TTS dataset), run with Piper and sherpa-onnx. Speech recognition: NVIDIA Parakeet TDT 0.6B v2 (CC BY 4.0) and Silero VAD. Font: Comic Relief (SIL Open Font License).")))
         }
@@ -470,6 +473,12 @@ class MainActivity : Activity() {
         showEars()
         speedState.text = Timing.summary()
         memoryState.text = "${Memory.all(this).size} saved. Tap to see or delete."
+        agentState.text = when {
+            !Agent.enabled(this) -> "Off. Let your AI work through longer tasks."
+            !Cloud.on(this) -> "Add your own AI key first."
+            HandsService.instance == null -> "Turn on \"Use apps for me\" below."
+            else -> "On. Screen text goes to your AI during tasks."
+        }
         cloudState.text = if (Cloud.on(this)) "On: ${Cloud.model(this)}. Chat is sent to this service."
             else "Off. Tap to use a bigger model."
         if (!learning) voiceState.text =
@@ -502,6 +511,24 @@ class MainActivity : Activity() {
             voice?.speak(reply)
             done(reply)
         }
+    }
+
+    private fun openTasks() {
+        if (Agent.enabled(this)) {
+            Agent.enable(this, false)
+            Agent.cancel()
+            showState()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Open-ended tasks")
+            .setMessage("Your AI chooses the steps and I carry them out. During a task, the text on the screen of the app being used is sent to your AI service. That can include private messages.\n\nI never read money, password or system apps, and I ask before sending, buying, deleting or calling. Those checks can't catch everything, so watch me work.")
+            .setPositiveButton("Turn on") { _, _ ->
+                Agent.enable(this, true)
+                showState()
+            }
+            .setNegativeButton("Not now", null)
+            .show()
     }
 
     private fun cloudDialog() {

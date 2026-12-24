@@ -26,5 +26,10 @@ object Safety {
 
     fun sensitiveScreen(words: String) = moneyScreen.containsMatchIn(words)
 
+    /** Whether the text to be typed is something the user actually said. */
+    fun ownWords(request: String, text: String) = text.isNotBlank() && text.length <= 200 &&
+        Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(text.trim()) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
+            .containsMatchIn(request)
+
     fun needsYes(label: String) = risky.containsMatchIn(label)
 }

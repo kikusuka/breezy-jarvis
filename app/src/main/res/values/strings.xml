@@ -1,3 +1,3 @@
 <resources>
-    <string name="hands_about">Lets Breezy tap, type and scroll in other apps when you ask. It reads the screen only while doing a step you asked for, keeps nothing from it and sends none of it anywhere. It stays out of banking, payment, password and system apps, and asks before sending, buying or deleting. Turn it off here any time.</string>
+    <string name="hands_about">Lets Breezy tap, type and scroll in other apps when you ask. It reads the screen only while doing something you asked for. Screen text leaves the phone only if you switch on Open-ended tasks, and then it goes to the AI service whose key you added. It stays out of banking, payment, password and system apps, and asks before sending, buying or deleting. Turn it off here any time.</string>
 </resources>

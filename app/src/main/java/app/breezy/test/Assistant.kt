@@ -28,6 +28,7 @@ object Assistant {
             Trail.add(result)
             answer(result)
         }
+        if (Agent.answer(said, answer)) return
         if (Hands.answer(context, actions, said, used)) return
         actions.answer(said)?.let {
             History.acted(context, "Number choice: $it")
@@ -46,6 +47,14 @@ object Assistant {
         }
         if (quick != Command.Unknown) {
             act(quick)
+            return
+        }
+        if (Agent.ready(context)) {
+            Trail.add("Working it out with your AI")
+            Agent.run(context, actions, said) { words ->
+                Trail.add(words)
+                answer(words)
+            }
             return
         }
         val cloud = Cloud.on(context)

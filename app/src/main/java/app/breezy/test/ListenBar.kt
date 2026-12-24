@@ -216,6 +216,7 @@ class ListenBar(
         removeCallbacks(closeLater)
         Trail.onBar = {}
         Hands.cancel()
+        Agent.cancel()
         stopListening()
         isResting = false
         face.level = 0f
