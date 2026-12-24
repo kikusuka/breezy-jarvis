@@ -44,6 +44,7 @@ class MainActivity : Activity() {
     private lateinit var contactState: TextView
     private lateinit var voiceState: TextView
     private lateinit var earsState: TextView
+    private lateinit var speedState: TextView
     private var learning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -185,6 +186,7 @@ class MainActivity : Activity() {
         contactState = detail()
         voiceState = detail()
         earsState = detail()
+        speedState = detail()
         val pack = Uri.parse("package:$packageName")
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -216,6 +218,8 @@ class MainActivity : Activity() {
             addView(row("Contacts, for calls and messages", contactState) {
                 requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 5)
             })
+            addView(heading("SPEED"))
+            addView(row("Last command", speedState))
             addView(heading("CREDITS"))
             addView(detail("Voice: \"Jenny\" (Dioco Jenny TTS dataset), run with Piper and sherpa-onnx. Speech recognition: NVIDIA Parakeet TDT 0.6B v2 (CC BY 4.0) and Silero VAD."))
             addView(heading("PRIVACY"))
@@ -250,6 +254,7 @@ class MainActivity : Activity() {
         phoneState.text = words(listOf(Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.CALL_PHONE)
             .all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED })
         showEars()
+        speedState.text = Timing.summary()
         if (!learning) voiceState.text =
             if (VoiceMatch.enrolled(this)) "On. Tap to turn off." else "Off. Tap and say Hey Breezy 3 times."
     }
@@ -378,6 +383,7 @@ class MainActivity : Activity() {
         showState()
         showBrain()
         Brain.warm(this)
+        Ears.warm(this)
     }
 
     override fun onPause() {

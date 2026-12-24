@@ -26,6 +26,10 @@ class Voice(context: Context) {
         @Volatile var busy = false
             private set
         private var engine: OfflineTts? = null
+        // Short replies repeat a lot ("Torch is on."), so keep their audio ready
+        private val cache = object : LinkedHashMap<String, Pair<FloatArray, Int>>(16, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<FloatArray, Int>>?) = size > 40
+        }
         private val worker = Executors.newSingleThreadExecutor()
         @Volatile private var turn = 0
     }
@@ -74,7 +78,7 @@ class Voice(context: Context) {
             dataDir = File(folder, "espeak-ng-data").path
         )
         return OfflineTts(config = OfflineTtsConfig(
-            model = OfflineTtsModelConfig(vits = vits, numThreads = 2)
+            model = OfflineTtsModelConfig(vits = vits, numThreads = 4)
         )).also { engine = it }
     }
 
@@ -91,10 +95,14 @@ class Voice(context: Context) {
                 val parts = text.split(Regex("(?<=[.?!])\\s+")).filter { it.isNotBlank() }
                 for (part in parts) {
                     if (mine != turn) return@execute
-                    val audio = tts.generate(part, 0, 0.95f)
+                    val began = System.currentTimeMillis()
+                    val (samples, rate) = cache[part] ?: tts.generate(part, 0, 0.95f)
+                        .let { it.samples to it.sampleRate }
+                        .also { if (part.length <= 60) cache[part] = it }
+                    if (part == parts.first()) Timing.voice = (System.currentTimeMillis() - began).coerceAtLeast(1)
                     if (mine != turn) return@execute
                     begin()
-                    play(audio.samples, audio.sampleRate, mine)
+                    play(samples, rate, mine)
                 }
                 if (mine == turn) end()
             } catch (e: Throwable) {

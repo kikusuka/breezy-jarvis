@@ -130,7 +130,7 @@ object Ears {
                 val detector = Vad(app.assets, VadModelConfig(
                     sileroVadModelConfig = SileroVadModelConfig(
                         model = "vad/silero_vad.onnx", threshold = 0.5f,
-                        minSilenceDuration = 0.8f, minSpeechDuration = 0.2f, windowSize = 512
+                        minSilenceDuration = 0.55f, minSpeechDuration = 0.2f, windowSize = 512
                     ),
                     sampleRate = 16000
                 ))
@@ -163,6 +163,7 @@ object Ears {
                 var said: String? = null
                 if (spoke) {
                     main.post { if (mine == turn) onHeardEnd() }
+                    val began = System.currentTimeMillis()
                     val stream = recognizer.createStream()
                     try {
                         stream.acceptWaveform(audio.copyOfRange(0, length), 16000)
@@ -171,6 +172,7 @@ object Ears {
                     } finally {
                         stream.release()
                     }
+                    Timing.ears = System.currentTimeMillis() - began
                 }
                 main.post { if (mine == turn) onResult(said) }
             } catch (e: Throwable) {
