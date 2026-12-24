@@ -23,6 +23,12 @@ object Assistant {
             answer(result)
         }
         Timing.brain = 0
+        val used: (String) -> Unit = { result ->
+            History.acted(context, "Used an app: $result")
+            Trail.add(result)
+            answer(result)
+        }
+        if (Hands.answer(context, actions, said, used)) return
         actions.answer(said)?.let {
             History.acted(context, "Number choice: $it")
             Trail.add(it)
@@ -30,6 +36,10 @@ object Assistant {
             return
         }
         val quick = parse(said)
+        if (quick is Command.App) {
+            Hands.run(context, actions, quick.steps, used)
+            return
+        }
         if (quick != Command.Unknown) {
             act(quick)
             return

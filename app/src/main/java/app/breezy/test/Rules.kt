@@ -11,6 +11,7 @@ sealed interface Command {
     data class Open(val app: String) : Command
     data class Ask(val question: String) : Command
     object EndCall : Command
+    data class App(val steps: List<Step>) : Command
     object PhoneHealth : Command
     data class Remember(val text: String) : Command
     /** An empty query means everything. */
@@ -40,6 +41,7 @@ fun parse(input: String): Command {
         .replace("a.m.", "am").replace("p.m.", "pm").trim().trimEnd('.', '!', '?')
     val t = heard.replaceFirst(wake, "").replaceFirst(polite, "").replace(Regex("(?: (?:for me|please|right now|now))+$"), "")
     if (t.isEmpty() && heard.isNotEmpty()) return Command.Ask("Yes, I'm listening.")
+    parseSteps(t, input)?.let { return Command.App(it) }
     // Checked before the negation guard, so a message may contain "don't"
     Regex("^(?:send (?:a )?(?:message|text) to|message|text) (?:my )?(\\S+)(?: (?:that |saying )?(.+))?$").find(t)?.let {
         return Command.Message(it.groupValues[1], it.groupValues[2])
@@ -105,6 +107,55 @@ fun parse(input: String): Command {
         return Command.Open(it.groupValues[1])
     }
     return Command.Unknown
+}
+
+/** One thing to do inside an app. */
+sealed interface Step {
+    data class Open(val app: String) : Step
+    data class Tap(val label: String) : Step
+    data class Type(val text: String) : Step
+    data class Scroll(val down: Boolean) : Step
+    object Back : Step
+    object Home : Step
+}
+
+private const val VERBS = "tap|click|press|type|scroll|search|go back|go home"
+
+private fun oneStep(t: String): List<Step>? {
+    Regex("^(?:tap|click|press)(?: on)? (?:the )?(.+?)(?: button| icon| tab)?$").find(t)?.let {
+        return listOf(Step.Tap(it.groupValues[1]))
+    }
+    Regex("^type (?:in )?(.+)$").find(t)?.let { return listOf(Step.Type(it.groupValues[1])) }
+    Regex("^scroll(?: (down|up))?$").find(t)?.let { return listOf(Step.Scroll(it.groupValues[1] != "up")) }
+    if (t == "go back") return listOf(Step.Back)
+    if (t == "go home" || t == "go to the home screen") return listOf(Step.Home)
+    return null
+}
+
+/** "tap search", "type hello", or a chain such as "open youtube and search for lo-fi". */
+private fun parseSteps(t: String, original: String): List<Step>? {
+    val parts = t.split(Regex("\\s*(?:,\\s*)?\\b(?:and then|then|and)\\s+(?=(?:$VERBS)\\b)"))
+    val open = Regex("^(?:open|launch) (?:the )?(.+?)(?: app)?$").find(parts[0])
+    val steps = mutableListOf<Step>()
+    if (open != null) {
+        if (parts.size == 1) return null // plain "open x" works as before
+        steps.add(Step.Open(open.groupValues[1]))
+    }
+    for (part in parts.drop(if (open != null) 1 else 0)) {
+        val search = Regex("^search (?:for )?(.+)$").find(part)
+        if (search != null && steps.isNotEmpty()) {
+            steps.add(Step.Tap("search"))
+            steps.add(Step.Type(search.groupValues[1]))
+        } else steps.addAll(oneStep(part) ?: return null)
+    }
+    // Type what was really said, with its capitals
+    return steps.map { step ->
+        if (step !is Step.Type) step else {
+            val at = original.lowercase().indexOf(step.text)
+            if (at < 0 || original.lowercase().length != original.length) step
+            else Step.Type(original.substring(at, at + step.text.length))
+        }
+    }
 }
 
 private val days = listOf("sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday")

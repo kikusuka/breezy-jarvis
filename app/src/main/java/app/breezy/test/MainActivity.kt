@@ -51,6 +51,7 @@ class MainActivity : Activity() {
     private lateinit var homeSwitch: Switch
     private lateinit var brainState: TextView
     private lateinit var dndState: TextView
+    private lateinit var handsState: TextView
     private lateinit var brightState: TextView
     private lateinit var overlayState: TextView
     private lateinit var phoneState: TextView
@@ -382,6 +383,7 @@ class MainActivity : Activity() {
         homeSwitch = Switch(this).apply { setOnClickListener { homeScreen() } }
         brainState = detail()
         dndState = detail()
+        handsState = detail()
         brightState = detail()
         overlayState = detail()
         phoneState = detail()
@@ -407,6 +409,9 @@ class MainActivity : Activity() {
             addView(row("Your own AI key", cloudState) { cloudDialog() })
             addView(row("What I remember", memoryState) { memoryDialog() })
             addView(heading("what I can touch"))
+            addView(row("Use apps for me", handsState) {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            })
             addView(row("Show over other apps", overlayState) {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pack))
             })
@@ -454,6 +459,8 @@ class MainActivity : Activity() {
 
     private fun showAccess() {
         fun words(ok: Boolean) = if (ok) "Allowed" else "Tap to allow"
+        handsState.text = if (HandsService.instance != null) "Allowed. Try: open youtube and search for lo-fi"
+            else "Tap, then turn on Breezy Assistant"
         overlayState.text = words(Settings.canDrawOverlays(this))
         dndState.text = words(getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted)
         brightState.text = words(Settings.System.canWrite(this))
