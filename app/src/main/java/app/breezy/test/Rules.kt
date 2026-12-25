@@ -16,6 +16,10 @@ sealed interface Command {
     object PhoneHealth : Command
     object FindPhone : Command
     object Briefing : Command
+    object PaymentMode : Command
+    data class Navigate(val place: String) : Command
+    data class Search(val query: String) : Command
+    data class Share(val text: String) : Command
     object FoundPhone : Command
     data class Remember(val text: String) : Command
     /** An empty query means everything. */
@@ -43,6 +47,7 @@ private val lostPhone = Regex(
         " (?:my )?(?:mobile|phone|cell ?phone)(?: (?:or|and) (?:mobile|phone))?")
 private val briefing = Regex(
     "good morning(?: breezy)?|brief me|(?:my )?(?:morning|daily) (?:briefing|brief)|what(?:'s| is) (?:on )?my day(?: today)?|what(?:'s| is) on today")
+private val paying = Regex("payment mode|(?:i )?(?:want|need) to pay|turn off app control")
 private val foundPhone = Regex("(?:i )?found (?:it|you|my (?:phone|mobile))|stop ringing")
 
 fun parse(input: String): Command {
@@ -50,6 +55,7 @@ fun parse(input: String): Command {
         .replaceFirst(wake, "").replaceFirst(polite, "").trim()
     if (lostPhone.matches(asked)) return Command.FindPhone
     if (briefing.matches(asked)) return Command.Briefing
+    if (paying.matches(asked)) return Command.PaymentMode
     if (foundPhone.matches(asked)) return Command.FoundPhone
     if (healthQuestion.containsMatchIn(input)) return Command.PhoneHealth
     parseMemory(input)?.let { return it }
@@ -63,6 +69,13 @@ fun parse(input: String): Command {
             return Command.Play(it.groupValues[2], app)
         }
     parseSteps(t, input)?.let { return Command.App(it) }
+    Regex("^(?:navigate|directions|take me|drive me)(?: to)? (.+)$").find(t)?.let { return Command.Navigate(it.groupValues[1]) }
+    Regex("^(?:google|search (?:the web |online |google )?for|web search) (.+)$").find(t)?.let {
+        return Command.Search(it.groupValues[1])
+    }
+    Regex("^(?:send (?:a )?)?whatsapp(?: message)?(?: saying| that says)? (.+)$").find(t)?.let {
+        return Command.Share(it.groupValues[1])
+    }
     // Checked before the negation guard, so a message may contain "don't"
     Regex("^(?:send (?:a )?(?:message|text) to|message|text) (?:my )?(\\S+)(?: (?:that |saying )?(.+))?$").find(t)?.let {
         return Command.Message(it.groupValues[1], it.groupValues[2])

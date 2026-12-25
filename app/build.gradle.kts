@@ -19,8 +19,8 @@ android {
         // 34 for this sideloaded test: newer targets change how apps control DND
         targetSdk = 34
         ndk { abiFilters += "arm64-v8a" }
-        versionCode = 31
-        versionName = "0.31"
+        versionCode = 32
+        versionName = "0.32"
     }
     // Two builds of the same app. Standard has no accessibility service, so Play Protect lets it install.
     flavorDimensions += "hands"
@@ -28,10 +28,14 @@ android {
         create("standard") {
             dimension = "hands"
             resValue("bool", "app_control", "false")
+            resValue("string", "app_name", "Breezy")
         }
         create("full") {
             dimension = "hands"
+            // Its own ID, so it can sit next to the standard app
+            applicationIdSuffix = ".lab"
             resValue("bool", "app_control", "true")
+            resValue("string", "app_name", "Breezy Lab")
         }
     }
     compileOptions {

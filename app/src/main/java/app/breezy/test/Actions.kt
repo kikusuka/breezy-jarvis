@@ -44,6 +44,21 @@ class Actions(private val context: Context, private val askPhoneAccess: () -> Un
             is Command.Ask -> command.question
             Command.EndCall -> endCall()
             Command.Briefing -> briefing()
+            is Command.Navigate -> start("Opening directions to ${command.place}.", "I need a maps app for that.",
+                Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(command.place))))
+            is Command.Search -> start("Opening a search for ${command.query}.", "I couldn't open a search.",
+                Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(command.query))))
+            is Command.Share -> start("Opening WhatsApp. Pick the chat and press send.", "WhatsApp isn't on this phone.",
+                Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, command.text)
+                    .setPackage("com.whatsapp"))
+            Command.PaymentMode -> {
+                val hands = HandsService.instance
+                if (hands == null) "App control is off, so go ahead and pay."
+                else {
+                    hands.disableSelf()
+                    "App control is off. Reopen your payment app. Turn me back on in accessibility settings later."
+                }
+            }
             Command.FindPhone -> {
                 Finder.start(context)
                 "I'm here! Ringing now. Unlock me or say \"found it\" to stop."
@@ -170,6 +185,13 @@ class Actions(private val context: Context, private val askPhoneAccess: () -> Un
         }
         return if (events.isEmpty()) "Nothing else on your calendar today."
         else "Today: ${events.joinToString("; ")}."
+    }
+
+    private fun start(said: String, otherwise: String, intent: Intent): String = try {
+        launch(intent)
+        said
+    } catch (e: ActivityNotFoundException) {
+        otherwise
     }
 
     private fun play(query: String, app: String): String {

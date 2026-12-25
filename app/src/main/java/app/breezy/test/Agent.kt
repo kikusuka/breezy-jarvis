@@ -19,7 +19,7 @@ object Agent {
     private val instructions = """You are Breezy, a calm, warm assistant on an Android phone.
 Reply with exactly one JSON object and nothing else. Tools:
 {"tool":"say","text":"..."}  answer or chat, and finish
-{"tool":"command","text":"..."}  one plain phone command: torch on, volume 40, set an alarm for 7 am, timer 5 minutes, call NAME, message NAME TEXT, play SONG
+{"tool":"command","text":"..."}  one plain phone command: torch on, volume 40, set an alarm for 7 am, timer 5 minutes, call NAME, message NAME TEXT, play SONG, navigate to PLACE, search for WORDS, whatsapp saying TEXT
 {"tool":"open","app":"YouTube"}  open an installed app by its name
 {"tool":"look"}  read the screen; you get numbered items
 {"tool":"tap","id":3}
@@ -47,7 +47,8 @@ Never claim you did something unless a tool result says it happened. When the ta
     private fun prefs(context: Context) = context.getSharedPreferences("agent", Context.MODE_PRIVATE)
     fun enabled(context: Context) = prefs(context).getBoolean("on", false)
     fun enable(context: Context, on: Boolean) = prefs(context).edit().putBoolean("on", on).apply()
-    fun ready(context: Context) = enabled(context) && Cloud.on(context) && HandsService.instance != null
+    fun ready(context: Context) = enabled(context) && Cloud.on(context) &&
+        (HandsService.instance != null || !context.resources.getBoolean(R.bool.app_control))
 
     fun cancel() {
         task = null
@@ -80,7 +81,11 @@ Never claim you did something unless a tool result says it happened. When the ta
         cancel()
         Hands.cancel()
         val current = Task(request)
-        current.messages.put(message("system", instructions)).put(message("user", request))
+        // Without app control the AI only gets Android's own actions, never the screen
+        val rules = if (HandsService.instance != null) instructions else instructions
+            .lines().filterNot { Regex("\"tool\":\"(look|tap|type|scroll|back|home)\"|^Look before|^Everything under SCREEN").containsMatchIn(it) }
+            .joinToString("\n")
+        current.messages.put(message("system", rules)).put(message("user", request))
         task = current
         done = reply
         think(context, actions, current)
@@ -137,8 +142,7 @@ Never claim you did something unless a tool result says it happened. When the ta
         val tool = json.optString("tool")
         if (tool == "say") return finish(json.optString("text").take(600))
 
-        val service = HandsService.instance ?: return finish("App control was turned off.")
-        service.showStop(::stopped)
+        HandsService.instance?.showStop(::stopped)
         // "Don't ..." can talk, but never act
         if (Regex("\\b(don't|dont|do not|never)\\b", RegexOption.IGNORE_CASE).containsMatchIn(current.request)) {
             return finish("You said not to, so I haven't done anything.")
@@ -152,13 +156,17 @@ Never claim you did something unless a tool result says it happened. When the ta
                 next(context, actions, current, result, 2500)
             }
             "back", "home" -> {
+                val service = HandsService.instance ?: return next(context, actions, current, "That isn't available.")
                 service.performGlobalAction(
                     if (tool == "back") android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK
                     else android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
                 log(context, "Went $tool")
                 next(context, actions, current, "Done.", 1200)
             }
-            "look", "tap", "type", "scroll" -> onScreen(context, actions, current, service, tool, json)
+            "look", "tap", "type", "scroll" -> {
+                val service = HandsService.instance ?: return next(context, actions, current, "That isn't available.")
+                onScreen(context, actions, current, service, tool, json)
+            }
             else -> next(context, actions, current, "There is no such tool.")
         }
     }
@@ -173,10 +181,20 @@ Never claim you did something unless a tool result says it happened. When the ta
         when (command) {
             // These reach other people or your calendar, so you decide
             is Command.Call, is Command.Message, is Command.Event -> ask(current, "Should I do this: $text?", run)
+            // Words that leave the app must be yours, or you get asked
+            is Command.Search -> outgoing(current, command.query, text, run)
+            is Command.Navigate -> outgoing(current, command.place, text, run)
+            is Command.Share -> outgoing(current, command.text, text, run)
             is Command.Torch, is Command.Volume, is Command.VolumeStep, is Command.Dnd, is Command.Brightness,
-            is Command.Alarm, is Command.Timer, is Command.Play, Command.PhoneHealth -> run()
+            is Command.Alarm, is Command.Timer, Command.PhoneHealth -> run()
+            is Command.Play -> outgoing(current, command.query, text, run)
             else -> next(context, actions, current, "That command isn't available.")
         }
+    }
+
+    private fun outgoing(current: Task, words: String, command: String, run: () -> Unit) {
+        if (Safety.ownWords(current.request, words)) run()
+        else ask(current, "Should I do this: $command?", run)
     }
 
     private fun onScreen(

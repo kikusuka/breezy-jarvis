@@ -416,13 +416,18 @@ class MainActivity : Activity() {
             addView(row("On-phone brain", brainState) { brain() })
             addView(row("Your own AI key", cloudState) { cloudDialog() })
             addView(row("What I remember", memoryState) { memoryDialog() })
-            if (resources.getBoolean(R.bool.app_control)) {
-                addView(row("Open-ended tasks", agentState) { openTasks() })
-            }
+            addView(row("Open-ended tasks", agentState) { openTasks() })
             addView(heading("what I can touch"))
             if (resources.getBoolean(R.bool.app_control)) {
                 addView(row("Use apps for me", handsState) {
-                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("Before you turn this on")
+                        .setMessage("Payment and banking apps may refuse to work while this access is on. Say \"payment mode\" to switch it off before paying. You can turn it on again here.")
+                        .setPositiveButton("Open settings") { _, _ ->
+                            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        }
+                        .setNegativeButton("Not now", null)
+                        .show()
                 })
             }
             addView(row("Show over other apps", overlayState) {
@@ -493,6 +498,7 @@ class MainActivity : Activity() {
         agentState.text = when {
             !Agent.enabled(this) -> "Off. Let your AI work through longer tasks."
             !Cloud.on(this) -> "Add your own AI key first."
+            !resources.getBoolean(R.bool.app_control) -> "On. Your AI chains phone actions. It never sees your screen."
             HandsService.instance == null -> "Turn on \"Use apps for me\" below."
             else -> "On. Screen text goes to your AI during tasks."
         }
@@ -585,7 +591,9 @@ class MainActivity : Activity() {
         }
         AlertDialog.Builder(this)
             .setTitle("Open-ended tasks")
-            .setMessage("Your AI chooses the steps and I carry them out. During a task, the text on the screen of the app being used is sent to your AI service. That can include private messages.\n\nI never read money, password or system apps, and I ask before sending, buying, deleting or calling. Those checks can't catch everything, so watch me work.")
+            .setMessage(if (!resources.getBoolean(R.bool.app_control))
+                "Your AI chooses which phone actions to use, such as alarms, directions, searches and music. What you ask is sent to your AI service. It can't see your screen or tap anything."
+                else "Your AI chooses the steps and I carry them out. During a task, the text on the screen of the app being used is sent to your AI service. That can include private messages.\n\nI never read money, password or system apps, and I ask before sending, buying, deleting or calling. Those checks can't catch everything, so watch me work.")
             .setPositiveButton("Turn on") { _, _ ->
                 Agent.enable(this, true)
                 showState()

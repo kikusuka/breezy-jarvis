@@ -47,6 +47,14 @@ class PhrasesTest {
         means("what's on my day", "Briefing")
     }
 
+    @Test fun actions() {
+        means("navigate to the airport", "Navigate")
+        means("search for pasta recipes", "Search")
+        means("whatsapp saying I'm on my way", "Share")
+        means("payment mode", "PaymentMode")
+        means("open youtube and search for cats", "App")
+    }
+
     @Test fun safety() {
         assertTrue(Safety.blocked("com.phonepe.app", ""))
         assertTrue(Safety.blocked("com.google.android.apps.nbu.paisa.user", ""))
