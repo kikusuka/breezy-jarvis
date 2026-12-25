@@ -65,7 +65,7 @@ object Finder {
 
         // Unlocking the phone means you've found it
         val unlocked = object : BroadcastReceiver() {
-            override fun onReceive(c: Context, intent: Intent) = stop()
+            override fun onReceive(c: Context, intent: Intent) { stop() }
         }
         app.registerReceiver(unlocked, IntentFilter(Intent.ACTION_USER_PRESENT))
 
