@@ -112,6 +112,7 @@ class MainActivity : Activity() {
             addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         }
         setContentView(root)
+        if (!getSharedPreferences("look", MODE_PRIVATE).getBoolean("welcomed", false)) welcome()
 
         // With the keyboard up there isn't room for everything, so the answer gets the space
         var tallest = 0
@@ -415,16 +416,23 @@ class MainActivity : Activity() {
             addView(row("On-phone brain", brainState) { brain() })
             addView(row("Your own AI key", cloudState) { cloudDialog() })
             addView(row("What I remember", memoryState) { memoryDialog() })
-            addView(row("Open-ended tasks", agentState) { openTasks() })
+            if (resources.getBoolean(R.bool.app_control)) {
+                addView(row("Open-ended tasks", agentState) { openTasks() })
+            }
             addView(heading("what I can touch"))
-            addView(row("Use apps for me", handsState) {
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            })
+            if (resources.getBoolean(R.bool.app_control)) {
+                addView(row("Use apps for me", handsState) {
+                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                })
+            }
             addView(row("Show over other apps", overlayState) {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pack))
             })
             addView(row("Calls", phoneState) {
                 requestPermissions(arrayOf(Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.CALL_PHONE), 2)
+            })
+            addView(row("Calendar", detail("For your morning briefing. Tap to allow.")) {
+                requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), 6)
             })
             addView(row("Contacts", contactState) {
                 requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 5)
@@ -444,6 +452,10 @@ class MainActivity : Activity() {
                 recreate()
             })
             addView(heading("about"))
+            addView(row("Set me up again", detail("The welcome steps")) {
+                showSettings(false)
+                welcome()
+            })
             addView(row("Your privacy", detail("Actions and the on-phone brain stay on this phone. With Offline hearing on, your voice does too; with Google, it may not. With your own AI key, chat goes to that service. With Open-ended tasks on, so does the text on screens I work with.")))
             addView(row("Last command speed", speedState))
             addView(row("Credits", detail("Voice: \"Jenny\" (Dioco Jenny TTS dataset), run with Piper and sherpa-onnx. Speech recognition: NVIDIA Parakeet TDT 0.6B v2 (CC BY 4.0) and Silero VAD. Font: Comic Relief (SIL Open Font License).")))
@@ -516,6 +528,52 @@ class MainActivity : Activity() {
             voice?.speak(reply)
             done(reply)
         }
+    }
+
+    /** First run: the few things Breezy needs, one tap each. */
+    private fun welcome() {
+        getSharedPreferences("look", MODE_PRIVATE).edit().putBoolean("welcomed", true).apply()
+        showPage("welcome") {
+            fun step(title: String, why: String, tap: () -> Unit) =
+                addView(row(title, label(why, 13f, Style.MUTED), null, tap))
+            addView(label("Hi, I'm Breezy. Tap each one you'd like. You can skip any and change it later in settings.", 16f)
+                .apply { setPadding(dp(6), 0, dp(6), dp(14)) })
+            step("1. Your name", "So I can say hi properly") { askName() }
+            step("2. Microphone", "So I can hear you") {
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 3)
+            }
+            step("3. Hey Breezy everywhere", "Call me from any screen. I may ask to show over other apps first.") {
+                homeScreen()
+            }
+            step("4. Calls and contacts", "So \"call amma\" works") {
+                requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE,
+                    Manifest.permission.ANSWER_PHONE_CALLS), 5)
+            }
+            step("5. Calendar", "For your morning briefing") {
+                requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), 6)
+            }
+            step("6. My on-phone brain", "For chatting. A download of about 550 MB, so use Wi-Fi. Progress shows in settings.") {
+                brain()
+            }
+            step("All done", "Try saying: good morning") { closePage() }
+        }
+    }
+
+    private fun askName() {
+        val box = EditText(this).apply { hint = "your name"; isSingleLine = true }
+        AlertDialog.Builder(this)
+            .setTitle("What should I call you?")
+            .setView(box)
+            .setPositiveButton("Save") { _, _ ->
+                val name = box.text.toString().trim().substringBefore(' ').filter { it.isLetter() }
+                if (name.isNotEmpty()) {
+                    Memory.all(this).filter { it.startsWith("my name is", true) }.forEach { Memory.remove(this, it) }
+                    Memory.add(this, "my name is $name")
+                    greeting.text = "HI ${name.uppercase()}"
+                }
+            }
+            .setNegativeButton("Skip", null)
+            .show()
     }
 
     private fun openTasks() {

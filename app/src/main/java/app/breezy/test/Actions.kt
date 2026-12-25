@@ -43,6 +43,7 @@ class Actions(private val context: Context, private val askPhoneAccess: () -> Un
             is Command.Play -> play(command.query, command.app)
             is Command.Ask -> command.question
             Command.EndCall -> endCall()
+            Command.Briefing -> briefing()
             Command.FindPhone -> {
                 Finder.start(context)
                 "I'm here! Ringing now. Unlock me or say \"found it\" to stop."
@@ -128,6 +129,47 @@ class Actions(private val context: Context, private val askPhoneAccess: () -> Un
             .putExtra(AlarmClock.EXTRA_LENGTH, seconds)
             .putExtra(AlarmClock.EXTRA_SKIP_UI, true))
         return "Asked your clock app to start the timer."
+    }
+
+    private fun briefing(): String {
+        val now = Calendar.getInstance()
+        val hello = when (now.get(Calendar.HOUR_OF_DAY)) {
+            in 4..11 -> "Good morning."
+            in 12..16 -> "Good afternoon."
+            else -> "Good evening."
+        }
+        val parts = mutableListOf(hello,
+            "It's ${SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(now.time)}.")
+        parts.add(today(now))
+        parts.add(Health.read(context).report())
+        val notes = Memory.all(context).filterNot { it.startsWith("my name is", true) }.takeLast(3)
+        if (notes.isNotEmpty()) parts.add("You asked me to remember: ${notes.joinToString("; ")}.")
+        return parts.joinToString(" ")
+    }
+
+    /** The rest of today's events, if you let me read the calendar. */
+    private fun today(now: Calendar): String {
+        if (context.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
+            return "Allow Calendar in settings and I'll tell you your day."
+        }
+        val end = (now.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, 23)
+            set(Calendar.MINUTE, 59)
+        }
+        val span = CalendarContract.Instances.CONTENT_URI.buildUpon()
+            .appendPath(now.timeInMillis.toString()).appendPath(end.timeInMillis.toString()).build()
+        val events = mutableListOf<String>()
+        val clock = SimpleDateFormat("h:mm a", Locale.getDefault())
+        context.contentResolver.query(span,
+            arrayOf(CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.ALL_DAY),
+            null, null, CalendarContract.Instances.BEGIN)?.use {
+            while (it.moveToNext() && events.size < 5) {
+                val title = it.getString(0) ?: "something untitled"
+                events.add(if (it.getInt(2) == 1) "$title, all day" else "$title at ${clock.format(it.getLong(1))}")
+            }
+        }
+        return if (events.isEmpty()) "Nothing else on your calendar today."
+        else "Today: ${events.joinToString("; ")}."
     }
 
     private fun play(query: String, app: String): String {

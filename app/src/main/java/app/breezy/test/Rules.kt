@@ -15,6 +15,7 @@ sealed interface Command {
     data class Play(val query: String, val app: String) : Command
     object PhoneHealth : Command
     object FindPhone : Command
+    object Briefing : Command
     object FoundPhone : Command
     data class Remember(val text: String) : Command
     /** An empty query means everything. */
@@ -40,12 +41,15 @@ private val polite = Regex("^(?:(?:can|could|would|will) you |please )+")
 private val lostPhone = Regex(
     "(?:(?:i(?:'ve| have)? )?(?:just )?(?:lost|misplaced)|i (?:can't|cant|cannot) find|where(?:'s| is| did i (?:put|keep|leave))|find|ring)" +
         " (?:my )?(?:mobile|phone|cell ?phone)(?: (?:or|and) (?:mobile|phone))?")
+private val briefing = Regex(
+    "good morning(?: breezy)?|brief me|(?:my )?(?:morning|daily) (?:briefing|brief)|what(?:'s| is) (?:on )?my day(?: today)?|what(?:'s| is) on today")
 private val foundPhone = Regex("(?:i )?found (?:it|you|my (?:phone|mobile))|stop ringing")
 
 fun parse(input: String): Command {
     val asked = input.lowercase().replace('’', '\'').trim().trimEnd('.', '!', '?')
         .replaceFirst(wake, "").replaceFirst(polite, "").trim()
     if (lostPhone.matches(asked)) return Command.FindPhone
+    if (briefing.matches(asked)) return Command.Briefing
     if (foundPhone.matches(asked)) return Command.FoundPhone
     if (healthQuestion.containsMatchIn(input)) return Command.PhoneHealth
     parseMemory(input)?.let { return it }

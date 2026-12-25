@@ -19,8 +19,20 @@ android {
         // 34 for this sideloaded test: newer targets change how apps control DND
         targetSdk = 34
         ndk { abiFilters += "arm64-v8a" }
-        versionCode = 30
-        versionName = "0.30"
+        versionCode = 31
+        versionName = "0.31"
+    }
+    // Two builds of the same app. Standard has no accessibility service, so Play Protect lets it install.
+    flavorDimensions += "hands"
+    productFlavors {
+        create("standard") {
+            dimension = "hands"
+            resValue("bool", "app_control", "false")
+        }
+        create("full") {
+            dimension = "hands"
+            resValue("bool", "app_control", "true")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -32,4 +44,5 @@ dependencies {
     // Downloaded by the build workflow
     implementation(files("libs/sherpa-onnx.aar"))
     implementation("com.google.mediapipe:tasks-genai:0.10.24")
+    testImplementation("junit:junit:4.13.2")
 }

@@ -47,8 +47,14 @@ jobs:
           cp -r $voice/espeak-ng-data app/src/main/assets/tts/
           mkdir -p app/src/main/assets/vad
           curl -sSfL -o app/src/main/assets/vad/silero_vad.onnx $base/asr-models/silero_vad.onnx
+      - name: Check that Breezy still understands the test phrases
+        run: gradle :app:testFullDebugUnitTest
       - run: gradle :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: breezy-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/standard/debug/app-standard-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: breezy-full-apk
+          path: app/build/outputs/apk/full/debug/app-full-debug.apk

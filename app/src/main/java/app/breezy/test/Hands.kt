@@ -122,7 +122,9 @@ object Hands {
         }
 
         val service = HandsService.instance
-            ?: return done("Turn on \"Use apps for me\" in my settings first.")
+            ?: return done(
+                if (context.resources.getBoolean(R.bool.app_control)) "Turn on \"Use apps for me\" in my settings first."
+                else "This version can't use other apps. That needs Breezy Full.")
         if (now is Step.Back || now is Step.Home) {
             service.performGlobalAction(
                 if (now is Step.Back) AccessibilityService.GLOBAL_ACTION_BACK else AccessibilityService.GLOBAL_ACTION_HOME)
