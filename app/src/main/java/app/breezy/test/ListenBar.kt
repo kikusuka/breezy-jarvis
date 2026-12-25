@@ -217,6 +217,7 @@ class ListenBar(
         Trail.onBar = {}
         Hands.cancel()
         Agent.cancel()
+        Finder.stop()
         stopListening()
         isResting = false
         face.level = 0f

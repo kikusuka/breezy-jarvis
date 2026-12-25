@@ -14,6 +14,8 @@ sealed interface Command {
     data class App(val steps: List<Step>) : Command
     data class Play(val query: String, val app: String) : Command
     object PhoneHealth : Command
+    object FindPhone : Command
+    object FoundPhone : Command
     data class Remember(val text: String) : Command
     /** An empty query means everything. */
     data class Recall(val query: String) : Command
@@ -35,7 +37,16 @@ private fun percentIn(text: String) =
 private val wake = Regex("^(?:(?:hey|hi|hello|ok|okay) (?:breezy|breezie|breeze|bc|b c|abc|busy|rishi)|breezy|abc)\\b[,.!? ]*")
 private val polite = Regex("^(?:(?:can|could|would|will) you |please )+")
 
+private val lostPhone = Regex(
+    "(?:(?:i(?:'ve| have)? )?(?:just )?(?:lost|misplaced)|i (?:can't|cant|cannot) find|where(?:'s| is| did i (?:put|keep|leave))|find|ring)" +
+        " (?:my )?(?:mobile|phone|cell ?phone)(?: (?:or|and) (?:mobile|phone))?")
+private val foundPhone = Regex("(?:i )?found (?:it|you|my (?:phone|mobile))|stop ringing")
+
 fun parse(input: String): Command {
+    val asked = input.lowercase().replace('’', '\'').trim().trimEnd('.', '!', '?')
+        .replaceFirst(wake, "").replaceFirst(polite, "").trim()
+    if (lostPhone.matches(asked)) return Command.FindPhone
+    if (foundPhone.matches(asked)) return Command.FoundPhone
     if (healthQuestion.containsMatchIn(input)) return Command.PhoneHealth
     parseMemory(input)?.let { return it }
     val heard = input.lowercase().replace('’', '\'')

@@ -159,6 +159,11 @@ class MainActivity : Activity() {
         setOnClickListener { tap() }
     }
 
+    // Touching Breezy means you've found the phone
+    override fun onUserInteraction() {
+        Finder.stop()
+    }
+
     private fun userName() = Memory.all(this).firstNotNullOfOrNull {
         Regex("(?i)my name is (\\w+)").find(it)?.groupValues?.get(1)
     }

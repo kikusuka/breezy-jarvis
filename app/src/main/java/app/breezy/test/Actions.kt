@@ -43,6 +43,11 @@ class Actions(private val context: Context, private val askPhoneAccess: () -> Un
             is Command.Play -> play(command.query, command.app)
             is Command.Ask -> command.question
             Command.EndCall -> endCall()
+            Command.FindPhone -> {
+                Finder.start(context)
+                "I'm here! Ringing now. Unlock me or say \"found it\" to stop."
+            }
+            Command.FoundPhone -> if (Finder.stop()) "There I am." else "I wasn't ringing."
             Command.PhoneHealth -> Health.read(context).report()
             is Command.Remember -> remember(command.text)
             is Command.Recall -> recall(command.query)
