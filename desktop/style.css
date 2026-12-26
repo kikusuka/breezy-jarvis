@@ -31,3 +31,4 @@ dialog label{display:block;margin-bottom:10px}
 dialog input{display:block;width:100%;background:#172440;border-radius:14px;padding:10px 14px}
 dialog .muted{color:#C3D0EA}
 #box,.pill,.send{border-radius:28px}
+.file{align-self:flex-start;max-width:82%;overflow-wrap:anywhere;text-align:left}

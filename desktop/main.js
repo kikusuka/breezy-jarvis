@@ -1,8 +1,31 @@
-const { app, BrowserWindow, ipcMain, shell, safeStorage, Menu } = require('electron')
+const { app, BrowserWindow, ipcMain, shell, safeStorage, Menu, Tray, Notification, globalShortcut, nativeImage } = require('electron')
 const fs = require('fs')
 const path = require('path')
 const { execFile } = require('child_process')
 const { parse, pickShortcut } = require('./rules')
+const { findFiles, health, Memory, safeToOpen } = require('./skills')
+
+let window = null
+let tray = null
+let quitting = false
+let results = [] // the last file search; the screen can only ask to open one of these
+const memory = () => new Memory(path.join(app.getPath('userData'), 'memory.json'))
+
+function summon () {
+  window.show()
+  window.focus()
+  window.webContents.send('summoned')
+}
+
+function remindLater ({ ms, about }) {
+  if (!(ms > 0 && ms <= 86400000)) return 'I can do timers up to 24 hours.'
+  setTimeout(() => {
+    new Notification({ title: 'Breezy', body: about }).show()
+    window.webContents.send('notice', about)
+    summon()
+  }, ms)
+  return "Set. Keep me running and I'll tell you."
+}
 
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json')
 const load = () => { try { return JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) } catch { return {} } }
@@ -72,11 +95,38 @@ async function chat (said) {
 }
 
 ipcMain.handle('say', async (_, said) => {
-  const command = parse(String(said).slice(0, 2000))
-  if (command.type === 'say') return command.say
-  if (command.type === 'url') { await shell.openExternal(command.url); return command.say }
-  if (command.type === 'app') return openApp(command)
-  return chat(String(said).slice(0, 2000))
+  const text = String(said).slice(0, 2000)
+  const command = parse(text)
+  switch (command.type) {
+    case 'say': return { text: command.say }
+    case 'url': await shell.openExternal(command.url); return { text: command.say }
+    case 'app': return { text: await openApp(command) }
+    case 'timer': return { text: remindLater(command) }
+    case 'health': return { text: 'Your laptop: ' + await health() }
+    case 'remember': return { text: memory().add(command.note) }
+    case 'recall': return { text: memory().list() }
+    case 'forget': return { text: memory().forget(command.words) }
+    case 'briefing': {
+      const now = new Date()
+      const hello = now.getHours() < 12 ? 'Good morning.' : now.getHours() < 17 ? 'Good afternoon.' : 'Good evening.'
+      const day = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
+      return { text: `${hello} It's ${day}.\nYour laptop: ${await health()}\n${memory().list()}` }
+    }
+    case 'files': {
+      results = await findFiles(command.words, ['desktop', 'documents', 'downloads'].map(n => app.getPath(n)))
+      return results.length
+        ? { text: 'Here is what I found. Click one.', files: results.map(f => f.name) }
+        : { text: `Nothing called ${command.words} on your Desktop, Documents or Downloads.` }
+    }
+    default: return { text: await chat(text) }
+  }
+})
+
+ipcMain.handle('open-result', async (_, index, name) => {
+  const file = results[index]
+  if (!file || file.name !== name) return
+  if (safeToOpen.test(file.name)) await shell.openPath(file.path)
+  else shell.showItemInFolder(file.path)
 })
 
 ipcMain.handle('settings', () => { const s = load(); return { url: s.url || '', model: s.model || '', hasKey: !!s.key } })
@@ -95,7 +145,7 @@ ipcMain.handle('save', (_, { url, model, key }) => {
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null)
-  const window = new BrowserWindow({
+  window = new BrowserWindow({
     width: 460,
     height: 760,
     minWidth: 360,
@@ -107,6 +157,24 @@ app.whenReady().then(() => {
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   window.webContents.on('will-navigate', e => e.preventDefault())
   window.loadFile(path.join(__dirname, 'index.html'))
+
+  // Closing tucks Breezy into the tray, so the shortcut and timers keep working
+  window.on('close', e => {
+    if (!quitting) { e.preventDefault(); window.hide() }
+  })
+  tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'images', 'icon.png')).resize({ width: 24, height: 24 }))
+  tray.setToolTip('Breezy (Ctrl+Shift+B)')
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Open Breezy', click: summon },
+    { label: 'Quit', click: () => app.quit() }
+  ]))
+  tray.on('click', summon)
+  globalShortcut.register('CommandOrControl+Shift+B', () => window.isFocused() ? window.hide() : summon())
 })
 
+app.on('before-quit', () => { quitting = true })
+app.on('will-quit', () => globalShortcut.unregisterAll())
 app.on('window-all-closed', () => app.quit())
+
+if (!app.requestSingleInstanceLock()) app.quit()
+else app.on('second-instance', summon)

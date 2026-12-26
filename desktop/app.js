@@ -18,7 +18,15 @@ async function send (text) {
   document.body.classList.add('chatting', 'thinking')
   bubble(text, true)
   const answer = bubble('…', false)
-  answer.textContent = await window.breezy.say(text)
+  const reply = await window.breezy.say(text)
+  answer.textContent = reply.text
+  ;(reply.files || []).forEach((name, i) => {
+    const file = document.createElement('button')
+    file.className = 'pill file'
+    file.textContent = name
+    file.addEventListener('click', () => window.breezy.openResult(i, name))
+    $('chat').append(file)
+  })
   answer.scrollIntoView()
   document.body.classList.remove('thinking')
   if (speaking) {
@@ -51,3 +59,6 @@ $('keys').addEventListener('submit', async e => {
   $('problem').textContent = problem
   if (!problem) $('settings').close()
 })
+
+window.breezy.onNotice(text => { document.body.classList.add('chatting'); bubble(text, false) })
+window.breezy.onSummoned(() => $('box').focus())

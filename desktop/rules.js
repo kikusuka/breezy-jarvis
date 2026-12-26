@@ -12,6 +12,20 @@ function parse (input) {
     .replace(/^(hey |ok |okay )?breezy\b[,.!? ]*/i, '').replace(/^(please|can you|could you)\s+/i, '').trim()
   const q = encodeURIComponent
   let m
+  const units = { second: 1000, minute: 60000, hour: 3600000 }
+  if ((m = t.match(/^(?:set (?:a )?)?timer (?:for )?(\d+) (second|minute|hour)s?$/i))) {
+    return { type: 'timer', ms: m[1] * units[m[2].toLowerCase()], about: `Your ${m[1]} ${m[2]} timer is done.` }
+  }
+  if ((m = t.match(/^remind me in (\d+) (second|minute|hour)s? (?:to |about )?(.+)$/i))) {
+    return { type: 'timer', ms: m[1] * units[m[2].toLowerCase()], about: `Reminder: ${m[3]}` }
+  }
+  if ((m = t.match(/^(?:find|search for|where is|where's) (?:my |the |a )?(?:file (?:called |named )?)?(.+?) file$/i)) ||
+      (m = t.match(/^find (?:my |the |a )?file (?:called |named )?(.+)$/i))) return { type: 'files', words: m[1] }
+  if (/^(how'?s|how is) my (laptop|pc|computer)( doing)?$|^(laptop|system) status$/i.test(t)) return { type: 'health' }
+  if (/^(good morning|brief me|what'?s (on )?my day)( breezy)?$/i.test(t)) return { type: 'briefing' }
+  if (/^what do you remember( about me)?$/i.test(t)) return { type: 'recall' }
+  if ((m = t.match(/^remember (?:that )?(.+)$/i))) return { type: 'remember', note: m[1] }
+  if ((m = t.match(/^forget (?:about |that )?(.+)$/i))) return { type: 'forget', words: m[1] }
   if ((m = t.match(/^play (.+?)(?: on youtube)?$/i))) {
     return { type: 'url', url: 'https://www.youtube.com/results?search_query=' + q(m[1]), say: `Opening YouTube for ${m[1]}.` }
   }
