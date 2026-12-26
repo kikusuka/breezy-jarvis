@@ -1,0 +1,32 @@
+<!doctype html>
+<html data-sky="evening">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+<title>Breezy Assistant</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><button id="voice" class="plain" aria-pressed="false">voice off</button><button id="gear" class="plain">settings</button></header>
+<img id="wisp" src="images/wisp.png" alt="Breezy">
+<section id="intro">
+  <h1>HI THERE</h1>
+  <p class="muted">what's on your mind?</p>
+  <p><button class="pill" data-say="open youtube">open youtube</button> <button class="pill" data-say="open notepad">open notepad</button></p>
+</section>
+<main id="chat" aria-live="polite"></main>
+<form id="ask"><input id="box" autocomplete="off" placeholder="type to breezy" autofocus><button class="send">send</button></form>
+<dialog id="settings">
+  <form method="dialog" id="keys">
+    <h2>your AI key</h2>
+    <label>service address<input id="url" placeholder="https://.../v1"></label>
+    <label>model name<input id="model"></label>
+    <label>key<input id="key" type="password"></label>
+    <p class="muted">The key is stored encrypted on this laptop. What you chat about is sent to that service.</p>
+    <p id="problem" role="alert"></p>
+    <button class="send" value="save">save</button> <button class="plain" type="button" id="cancel">close</button>
+  </form>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>

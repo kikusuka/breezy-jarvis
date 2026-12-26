@@ -1,0 +1,112 @@
+const { app, BrowserWindow, ipcMain, shell, safeStorage, Menu } = require('electron')
+const fs = require('fs')
+const path = require('path')
+const { execFile } = require('child_process')
+const { parse, pickShortcut } = require('./rules')
+
+const settingsFile = () => path.join(app.getPath('userData'), 'settings.json')
+const load = () => { try { return JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) } catch { return {} } }
+const history = []
+
+const instructions = 'You are Breezy, a calm, warm assistant on a laptop. Answer briefly. ' +
+  'You cannot do anything on the computer from this chat, so never claim that you opened, changed or sent something.'
+
+// Built-in Windows programs that have no Start menu shortcut to find
+const builtIn = { notepad: 'notepad.exe', calculator: 'calc.exe', paint: 'mspaint.exe', 'file explorer': 'explorer.exe', files: 'explorer.exe' }
+
+function shortcuts () {
+  const roots = [process.env.ProgramData, process.env.APPDATA].filter(Boolean)
+    .map(r => path.join(r, 'Microsoft', 'Windows', 'Start Menu', 'Programs'))
+  const found = []
+  const walk = dir => {
+    let entries = []
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }) } catch { return }
+    for (const e of entries) {
+      const full = path.join(dir, e.name)
+      if (e.isDirectory()) walk(full)
+      else if (e.name.toLowerCase().endsWith('.lnk')) found.push({ name: e.name.slice(0, -4), path: full })
+    }
+  }
+  roots.forEach(walk)
+  return found
+}
+
+async function openApp (command) {
+  const { name, url } = command
+  if (process.platform === 'win32') {
+    if (Object.hasOwn(builtIn, name)) {
+      execFile(builtIn[name], () => {})
+      return `Opening ${name}.`
+    }
+    const match = pickShortcut(name, shortcuts())
+    if (match && !(await shell.openPath(match.path))) return `Opening ${match.name}.`
+  }
+  if (url) {
+    await shell.openExternal(url)
+    return `Opening ${name}.`
+  }
+  return `I couldn't find an app called ${name}.`
+}
+
+async function chat (said) {
+  const s = load()
+  if (!s.url || !s.model || !s.key) return 'Add your AI key in settings, then we can chat.'
+  const key = safeStorage.decryptString(Buffer.from(s.key, 'base64'))
+  history.push({ role: 'user', content: said })
+  history.splice(0, Math.max(0, history.length - 12))
+  try {
+    const reply = await fetch(s.url + '/chat/completions', {
+      method: 'POST',
+      redirect: 'error', // never send the key anywhere else
+      signal: AbortSignal.timeout(45000),
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+      body: JSON.stringify({ model: s.model, messages: [{ role: 'system', content: instructions }, ...history] })
+    })
+    if (!reply.ok) return `Your AI service said no, error ${reply.status}.`
+    const text = (await reply.json()).choices[0].message.content.trim()
+    history.push({ role: 'assistant', content: text })
+    return text
+  } catch {
+    return "I couldn't reach your AI service."
+  }
+}
+
+ipcMain.handle('say', async (_, said) => {
+  const command = parse(String(said).slice(0, 2000))
+  if (command.type === 'say') return command.say
+  if (command.type === 'url') { await shell.openExternal(command.url); return command.say }
+  if (command.type === 'app') return openApp(command)
+  return chat(String(said).slice(0, 2000))
+})
+
+ipcMain.handle('settings', () => { const s = load(); return { url: s.url || '', model: s.model || '', hasKey: !!s.key } })
+
+ipcMain.handle('save', (_, { url, model, key }) => {
+  url = String(url).trim().replace(/\/+$/, '')
+  if (!url.startsWith('https://')) return 'The address must start with https://'
+  if (!safeStorage.isEncryptionAvailable()) return "This computer can't store the key safely."
+  const old = load()
+  // A saved key is only ever kept for the address it was entered with
+  const stored = key ? safeStorage.encryptString(String(key).trim()).toString('base64') : (old.url === url ? old.key : null)
+  if (!stored) return 'Enter the key for this address.'
+  fs.writeFileSync(settingsFile(), JSON.stringify({ url, model: String(model).trim(), key: stored }))
+  return ''
+})
+
+app.whenReady().then(() => {
+  Menu.setApplicationMenu(null)
+  const window = new BrowserWindow({
+    width: 460,
+    height: 760,
+    minWidth: 360,
+    minHeight: 520,
+    backgroundColor: '#172440',
+    icon: path.join(__dirname, 'images', 'wisp.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false }
+  })
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  window.webContents.on('will-navigate', e => e.preventDefault())
+  window.loadFile(path.join(__dirname, 'index.html'))
+})
+
+app.on('window-all-closed', () => app.quit())
