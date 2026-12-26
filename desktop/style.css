@@ -32,3 +32,9 @@ dialog input{display:block;width:100%;background:#172440;border-radius:14px;padd
 dialog .muted{color:#C3D0EA}
 #box,.pill,.send{border-radius:28px}
 .file{align-self:flex-start;max-width:82%;overflow-wrap:anywhere;text-align:left}
+header,#intro,#chat,#ask{width:100%;max-width:760px;align-self:center}
+dialog{max-height:92vh;overflow-y:auto}
+dialog h3{margin:18px 0 8px;font-size:1rem;color:#8CC8F0}
+dialog select{display:block;width:100%;background:#172440;color:#F3ECE0;border:0;border-radius:14px;padding:10px 14px;font:inherit}
+dialog .check input{display:inline;width:auto;margin-right:8px}
+dialog{color-scheme:dark;scrollbar-color:#8CC8F0 transparent;scrollbar-width:thin}

@@ -44,3 +44,7 @@ test('files, memory and secrets', async () => {
   assert.ok(safeToOpen.test('a.pdf'))
   assert.ok(!safeToOpen.test('a.pdf.exe'))
 })
+
+test('just the name', () => {
+  assert.equal(parse('hey breezy').say, "Yes, I'm here.")
+})

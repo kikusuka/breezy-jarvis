@@ -139,11 +139,53 @@ ipcMain.handle('save', (_, { url, model, key }) => {
   // A saved key is only ever kept for the address it was entered with
   const stored = key ? safeStorage.encryptString(String(key).trim()).toString('base64') : (old.url === url ? old.key : null)
   if (!stored) return 'Enter the key for this address.'
-  fs.writeFileSync(settingsFile(), JSON.stringify({ url, model: String(model).trim(), key: stored }))
+  store({ url, model: String(model).trim(), key: stored })
   return ''
 })
 
+const first = app.requestSingleInstanceLock()
+if (!first) app.quit()
+
+const shortcutChoices = ['CommandOrControl+Shift+B', 'Alt+Space', 'CommandOrControl+Shift+Space']
+const prefs = () => {
+  const s = load()
+  return {
+    name: s.name || '',
+    sky: ['day', 'evening', 'night'].includes(s.sky) ? s.sky : 'auto',
+    voice: s.voice || '',
+    rate: s.rate >= 0.6 && s.rate <= 1.6 ? s.rate : 1,
+    shortcut: shortcutChoices.includes(s.shortcut) ? s.shortcut : shortcutChoices[0],
+    startup: !!s.startup
+  }
+}
+const store = values => fs.writeFileSync(settingsFile(), JSON.stringify({ ...load(), ...values }))
+
+function useShortcut (keys) {
+  globalShortcut.unregisterAll()
+  return globalShortcut.register(keys, () => window.isFocused() ? window.hide() : summon())
+}
+
+ipcMain.handle('prefs', () => prefs())
+ipcMain.handle('set-prefs', (_, v) => {
+  const old = prefs()
+  store({
+    name: String(v.name || '').replace(/[^\p{L} ]/gu, '').trim().slice(0, 30),
+    sky: String(v.sky),
+    voice: String(v.voice || '').slice(0, 200),
+    rate: Number(v.rate),
+    shortcut: String(v.shortcut),
+    startup: !!v.startup
+  })
+  const now = prefs()
+  if (now.startup !== old.startup && process.platform === 'win32') {
+    // The portable app unpacks to a temporary folder, so point Windows at the file you downloaded
+    app.setLoginItemSettings({ openAtLogin: now.startup, path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath })
+  }
+  return useShortcut(now.shortcut) ? '' : 'Another program already uses that shortcut. Pick a different one.'
+})
+
 app.whenReady().then(() => {
+  if (!first) return
   Menu.setApplicationMenu(null)
   window = new BrowserWindow({
     width: 460,
@@ -163,18 +205,17 @@ app.whenReady().then(() => {
     if (!quitting) { e.preventDefault(); window.hide() }
   })
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'images', 'icon.png')).resize({ width: 24, height: 24 }))
-  tray.setToolTip('Breezy (Ctrl+Shift+B)')
+  tray.setToolTip('Breezy')
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open Breezy', click: summon },
     { label: 'Quit', click: () => app.quit() }
   ]))
   tray.on('click', summon)
-  globalShortcut.register('CommandOrControl+Shift+B', () => window.isFocused() ? window.hide() : summon())
+  useShortcut(prefs().shortcut)
 })
 
 app.on('before-quit', () => { quitting = true })
-app.on('will-quit', () => globalShortcut.unregisterAll())
+app.on('will-quit', () => { if (app.isReady()) globalShortcut.unregisterAll() })
 app.on('window-all-closed', () => app.quit())
 
-if (!app.requestSingleInstanceLock()) app.quit()
-else app.on('second-instance', summon)
+app.on('second-instance', () => { if (window) summon() })

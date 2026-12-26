@@ -9,8 +9,9 @@ const offLimits = /uninstall|command prompt|powershell|terminal|registry|regedit
 
 function parse (input) {
   const t = input.trim().replace(/[.!?]+$/, '')
-    .replace(/^(hey |ok |okay )?breezy\b[,.!? ]*/i, '').replace(/^(please|can you|could you)\s+/i, '').trim()
+    .replace(/^(hey |hi |ok |okay )?breezy\b[,.!? ]*/i, '').replace(/^(please|can you|could you)\s+/i, '').trim()
   const q = encodeURIComponent
+  if (!t && /breezy/i.test(input)) return { type: 'say', say: "Yes, I'm here." }
   let m
   const units = { second: 1000, minute: 60000, hour: 3600000 }
   if ((m = t.match(/^(?:set (?:a )?)?timer (?:for )?(\d+) (second|minute|hour)s?$/i))) {

@@ -10,16 +10,28 @@
 <header><button id="voice" class="plain" aria-pressed="false">voice off</button><button id="gear" class="plain">settings</button></header>
 <img id="wisp" src="images/wisp.png" alt="Breezy">
 <section id="intro">
-  <h1>HI THERE</h1>
+  <h1 id="hi">HI THERE</h1>
   <p class="muted">what's on your mind?</p>
   <p><button class="pill" data-say="open youtube">open youtube</button> <button class="pill" data-say="good morning">good morning</button></p>
-  <p class="muted">Ctrl + Shift + B calls me from anywhere</p>
+  <p class="muted">Set your shortcut and more in settings</p>
 </section>
 <main id="chat" aria-live="polite"></main>
 <form id="ask"><input id="box" autocomplete="off" placeholder="type to breezy" autofocus><button class="send">send</button></form>
 <dialog id="settings">
   <form method="dialog" id="keys">
-    <h2>your AI key</h2>
+    <h2>settings</h2>
+    <h3>you</h3>
+    <label>your name<input id="name" maxlength="30"></label>
+    <h3>look and voice</h3>
+    <label>sky<select id="sky"><option value="auto">follow the time</option><option value="day">day</option><option value="evening">evening</option><option value="night">night</option></select></label>
+    <label>voice<select id="voicePick"></select></label>
+    <label>talking speed<input id="rate" type="range" min="0.6" max="1.6" step="0.1"></label>
+    <button class="plain" type="button" id="hear">hear it</button>
+    <h3>on this laptop</h3>
+    <label>shortcut to call me<select id="shortcut"><option value="CommandOrControl+Shift+B">Ctrl + Shift + B</option><option value="Alt+Space">Alt + Space</option><option value="CommandOrControl+Shift+Space">Ctrl + Shift + Space</option></select></label>
+    <label class="check"><input id="startup" type="checkbox"> start when Windows starts</label>
+    <h3>your AI key</h3>
+    <label>service<select id="preset"><option value="">other</option><option value="https://api.openai.com/v1">OpenAI</option><option value="https://generativelanguage.googleapis.com/v1beta/openai">Google Gemini</option><option value="https://api.groq.com/openai/v1">Groq</option><option value="https://openrouter.ai/api/v1">OpenRouter</option></select></label>
     <label>service address<input id="url" placeholder="https://.../v1"></label>
     <label>model name<input id="model"></label>
     <label>key<input id="key" type="password"></label>

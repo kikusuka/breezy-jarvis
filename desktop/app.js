@@ -1,8 +1,30 @@
 const $ = id => document.getElementById(id)
 let speaking = false
 
-const hour = new Date().getHours()
-document.documentElement.dataset.sky = hour >= 6 && hour < 17 ? 'day' : hour >= 17 && hour < 20 ? 'evening' : 'night'
+let prefs = { sky: 'auto', rate: 1, voice: '', name: '' }
+
+function look () {
+  const hour = new Date().getHours()
+  document.documentElement.dataset.sky = prefs.sky !== 'auto' ? prefs.sky : hour >= 6 && hour < 17 ? 'day' : hour >= 17 && hour < 20 ? 'evening' : 'night'
+  $('hi').textContent = prefs.name ? 'HI ' + prefs.name.toUpperCase() : 'HI THERE'
+}
+
+function talk (text, voice = prefs.voice, rate = prefs.rate) {
+  speechSynthesis.cancel()
+  const u = new SpeechSynthesisUtterance(text)
+  u.voice = speechSynthesis.getVoices().find(v => v.name === voice) || null
+  u.rate = rate
+  speechSynthesis.speak(u)
+}
+
+function listVoices () {
+  const chosen = $('voicePick').value || prefs.voice
+  $('voicePick').replaceChildren(new Option('Windows default', ''), ...speechSynthesis.getVoices().map(v => new Option(v.name, v.name)))
+  $('voicePick').value = chosen
+}
+speechSynthesis.addEventListener('voiceschanged', listVoices)
+window.breezy.prefs().then(p => { prefs = p; look(); listVoices() })
+look()
 
 function bubble (text, mine) {
   const b = document.createElement('div')
@@ -29,10 +51,7 @@ async function send (text) {
   })
   answer.scrollIntoView()
   document.body.classList.remove('thinking')
-  if (speaking) {
-    speechSynthesis.cancel()
-    speechSynthesis.speak(new SpeechSynthesisUtterance(answer.textContent))
-  }
+  if (speaking) talk(answer.textContent)
 }
 
 $('ask').addEventListener('submit', e => { e.preventDefault(); send($('box').value); $('box').value = '' })
@@ -45,17 +64,34 @@ $('voice').addEventListener('click', () => {
 })
 $('gear').addEventListener('click', async () => {
   const s = await window.breezy.settings()
+  prefs = await window.breezy.prefs()
+  for (const id of ['name', 'sky', 'rate', 'shortcut']) $(id).value = prefs[id]
+  $('startup').checked = prefs.startup
+  listVoices()
+  $('voicePick').value = prefs.voice
   $('url').value = s.url
+  $('preset').value = [...$('preset').options].some(o => o.value === s.url) ? s.url : ''
   $('model').value = s.model
   $('key').value = ''
   $('key').placeholder = s.hasKey ? 'saved, leave empty to keep' : ''
   $('problem').textContent = ''
   $('settings').showModal()
 })
+$('preset').addEventListener('change', () => { if ($('preset').value) $('url').value = $('preset').value })
+$('hear').addEventListener('click', () => talk("Hi, I'm Breezy.", $('voicePick').value, Number($('rate').value)))
 $('cancel').addEventListener('click', () => $('settings').close())
 $('keys').addEventListener('submit', async e => {
   e.preventDefault()
-  const problem = await window.breezy.save({ url: $('url').value, model: $('model').value, key: $('key').value })
+  let problem = await window.breezy.setPrefs({
+    name: $('name').value, sky: $('sky').value, voice: $('voicePick').value,
+    rate: Number($('rate').value), shortcut: $('shortcut').value, startup: $('startup').checked
+  })
+  prefs = await window.breezy.prefs()
+  look()
+  // The AI key part is optional; only save it if it was touched
+  if ($('url').value || $('model').value || $('key').value) {
+    problem = await window.breezy.save({ url: $('url').value, model: $('model').value, key: $('key').value }) || problem
+  }
   $('problem').textContent = problem
   if (!problem) $('settings').close()
 })
