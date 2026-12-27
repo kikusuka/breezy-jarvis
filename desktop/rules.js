@@ -22,6 +22,12 @@ function parse (input) {
   }
   if ((m = t.match(/^(?:find|search for|where is|where's) (?:my |the |a )?(?:file (?:called |named )?)?(.+?) file$/i)) ||
       (m = t.match(/^find (?:my |the |a )?file (?:called |named )?(.+)$/i))) return { type: 'files', words: m[1] }
+  if ((m = t.match(/^(?:organi[sz]e|tidy(?: up)?|clean up|sort(?: out)?)(?: my| the)? ?(desktop|downloads|documents|files)?(?: folder| files)?$/i))) {
+    const where = (m[1] || '').toLowerCase()
+    return { type: 'organise', folder: !where || where === 'files' ? 'downloads' : where }
+  }
+  if (/^undo( that| it)?$/i.test(t)) return { type: 'undo' }
+  if ((m = t.match(/^(?:delete|remove|trash|bin)\b ?(.*)$/i))) return { type: 'trash', words: m[1] }
   if (/^(how'?s|how is) my (laptop|pc|computer)( doing)?$|^(laptop|system) status$/i.test(t)) return { type: 'health' }
   if (/^(good morning|brief me|what'?s (on )?my day)( breezy)?$/i.test(t)) return { type: 'briefing' }
   if (/^what do you remember( about me)?$/i.test(t)) return { type: 'recall' }

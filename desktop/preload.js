@@ -1,5 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron')
 contextBridge.exposeInMainWorld('breezy', {
+  confirm: (id, yes) => ipcRenderer.invoke('confirm', id, yes),
   say: text => ipcRenderer.invoke('say', text),
   prefs: () => ipcRenderer.invoke('prefs'),
   setPrefs: values => ipcRenderer.invoke('set-prefs', values),

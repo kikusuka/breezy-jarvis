@@ -4,6 +4,8 @@ const path = require('path')
 const { execFile } = require('child_process')
 const { parse, pickShortcut } = require('./rules')
 const { findFiles, health, Memory, safeToOpen } = require('./skills')
+const tidy = require('./tidy')
+const { connect } = require('./keys')
 
 let window = null
 let tray = null
@@ -32,7 +34,10 @@ const load = () => { try { return JSON.parse(fs.readFileSync(settingsFile(), 'ut
 const history = []
 
 const instructions = 'You are Breezy, a calm, warm assistant on a laptop. Answer briefly. ' +
-  'You cannot do anything on the computer from this chat, so never claim that you opened, changed or sent something.'
+  'If the person wants something done on the laptop, reply with only one line starting "DO: " followed by one of: ' +
+  'open <app or site>; play <song or video>; search for <words>; find my file <name>; organise <desktop|downloads|documents>; ' +
+  'delete <words in the file names>; undo; set a timer for <n> <seconds|minutes|hours>; how is my laptop. ' +
+  'Otherwise just answer. You cannot do anything else on the computer, so never claim that you did.'
 
 // Built-in Windows programs that have no Start menu shortcut to find
 const builtIn = { notepad: 'notepad.exe', calculator: 'calc.exe', paint: 'mspaint.exe', 'file explorer': 'explorer.exe', files: 'explorer.exe' }
@@ -94,14 +99,56 @@ async function chat (said) {
   }
 }
 
-ipcMain.handle('say', async (_, said) => {
-  const text = String(said).slice(0, 2000)
-  const command = parse(text)
+// A change to files waits here until you press yes. The AI has no way to press it.
+let waiting = null
+let lastTidy = []
+let asked = 0
+
+const ask = (kind, items, text, lines) => {
+  waiting = { id: ++asked, kind, items }
+  return { text, list: lines, confirm: waiting.id }
+}
+
+ipcMain.handle('confirm', async (_, id, yes) => {
+  const job = waiting
+  if (!job || job.id !== id) return { text: 'That request is no longer waiting.' }
+  waiting = null
+  if (!yes) return { text: "Okay, I didn't touch anything." }
+  if (job.kind === 'organise') {
+    lastTidy = tidy.move(job.items)
+    return { text: `Done, I moved ${lastTidy.length} of ${job.items.length} files. Say "undo" to put them back.` }
+  }
+  let gone = 0
+  for (const file of job.items) {
+    try { await shell.trashItem(file.path); gone++ } catch {}
+  }
+  return { text: `I moved ${gone} of ${job.items.length} files to the Recycle Bin. You can restore them from there.` }
+})
+
+async function run (command, text) {
   switch (command.type) {
     case 'say': return { text: command.say }
     case 'url': await shell.openExternal(command.url); return { text: command.say }
     case 'app': return { text: await openApp(command) }
     case 'timer': return { text: remindLater(command) }
+    case 'organise': {
+      const moves = tidy.plan(app.getPath(command.folder))
+      if (!moves.length) return { text: `Your ${command.folder} is already tidy.` }
+      return ask('organise', moves, `I can sort ${moves.length} files in ${command.folder} into folders. Should I?`, moves.map(f => `${f.name}  →  ${f.kind}`))
+    }
+    case 'undo': {
+      if (!lastTidy.length) return { text: 'There is nothing I can undo. Deleted files are in the Recycle Bin.' }
+      const back = tidy.undo(lastTidy)
+      lastTidy = []
+      return { text: `I put ${back.length} files back.` }
+    }
+    case 'trash': {
+      const found = await tidy.matching(command.words, ['desktop', 'documents', 'downloads'].map(n => app.getPath(n)))
+      if (!found) return { text: 'Which files? Tell me part of the name, like "delete screenshots". I won\'t delete everything.' }
+      if (!found.length) return { text: `I found nothing matching ${command.words}.` }
+      if (found.length > 40) return { text: 'That matches more than 40 files. Be a bit more exact so you can check the list.' }
+      return ask('trash', found, `Move ${found.length === 1 ? 'this file' : `these ${found.length} files`} to the Recycle Bin?`, found.map(f => f.path.replace(app.getPath('home'), '~')))
+    }
     case 'health': return { text: 'Your laptop: ' + await health() }
     case 'remember': return { text: memory().add(command.note) }
     case 'recall': return { text: memory().list() }
@@ -120,6 +167,18 @@ ipcMain.handle('say', async (_, said) => {
     }
     default: return { text: await chat(text) }
   }
+}
+
+const aiMay = ['app', 'url', 'timer', 'files', 'organise', 'trash', 'undo', 'health']
+
+ipcMain.handle('say', async (_, said) => {
+  const text = String(said).slice(0, 2000)
+  waiting = null
+  const reply = await run(parse(text), text)
+  const wanted = /^DO:\s*(.+)$/.exec(reply.text)
+  if (!wanted) return reply
+  const command = parse(wanted[1].slice(0, 200))
+  return aiMay.includes(command.type) ? run(command, '') : { text: "I can't do that one yet." }
 })
 
 ipcMain.handle('open-result', async (_, index, name) => {
@@ -131,8 +190,15 @@ ipcMain.handle('open-result', async (_, index, name) => {
 
 ipcMain.handle('settings', () => { const s = load(); return { url: s.url || '', model: s.model || '', hasKey: !!s.key } })
 
-ipcMain.handle('save', (_, { url, model, key }) => {
+ipcMain.handle('save', async (_, { url, model, key }) => {
   url = String(url).trim().replace(/\/+$/, '')
+  key = String(key).trim()
+  if (key && !url) {
+    const found = await connect(key)
+    if (found.problem) return found.problem
+    url = found.url
+    model = found.model
+  }
   if (!url.startsWith('https://')) return 'The address must start with https://'
   if (!safeStorage.isEncryptionAvailable()) return "This computer can't store the key safely."
   const old = load()

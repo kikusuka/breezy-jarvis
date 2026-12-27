@@ -35,6 +35,26 @@ function bubble (text, mine) {
   return b
 }
 
+function preview ({ list, confirm }) {
+  const box = document.createElement('div')
+  box.className = 'preview'
+  const lines = document.createElement('pre')
+  lines.textContent = list.join('\n')
+  box.append(lines)
+  for (const [label, yes] of [['yes, do it', true], ['no', false]]) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = yes ? 'send' : 'pill'
+    button.textContent = label
+    button.addEventListener('click', async () => {
+      box.querySelectorAll('button').forEach(b => { b.disabled = true })
+      bubble((await window.breezy.confirm(confirm, yes)).text, false)
+    })
+    box.append(button)
+  }
+  $('chat').append(box)
+}
+
 async function send (text) {
   if (!text.trim()) return
   document.body.classList.add('chatting', 'thinking')
@@ -49,6 +69,7 @@ async function send (text) {
     file.addEventListener('click', () => window.breezy.openResult(i, name))
     $('chat').append(file)
   })
+  if (reply.confirm) preview(reply)
   answer.scrollIntoView()
   document.body.classList.remove('thinking')
   if (speaking) talk(answer.textContent)
@@ -70,6 +91,7 @@ $('gear').addEventListener('click', async () => {
   listVoices()
   $('voicePick').value = prefs.voice
   $('url').value = s.url
+  $('using').textContent = s.model ? 'Connected: ' + s.model : ''
   $('preset').value = [...$('preset').options].some(o => o.value === s.url) ? s.url : ''
   $('model').value = s.model
   $('key').value = ''
@@ -88,8 +110,11 @@ $('keys').addEventListener('submit', async e => {
   })
   prefs = await window.breezy.prefs()
   look()
-  // The AI key part is optional; only save it if it was touched
-  if ($('url').value || $('model').value || $('key').value) {
+  // The AI key part is optional. A newly pasted key with an untouched address is detected again.
+  const s = await window.breezy.settings()
+  const fresh = !document.querySelector('details').open && $('key').value && $('url').value === s.url
+  if (fresh) { $('url').value = ''; $('model').value = '' }
+  if ($('url').value || $('model').value !== s.model || $('key').value) {
     problem = await window.breezy.save({ url: $('url').value, model: $('model').value, key: $('key').value }) || problem
   }
   $('problem').textContent = problem

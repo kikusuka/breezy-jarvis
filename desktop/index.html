@@ -31,10 +31,14 @@
     <label>shortcut to call me<select id="shortcut"><option value="CommandOrControl+Shift+B">Ctrl + Shift + B</option><option value="Alt+Space">Alt + Space</option><option value="CommandOrControl+Shift+Space">Ctrl + Shift + Space</option></select></label>
     <label class="check"><input id="startup" type="checkbox"> start when Windows starts</label>
     <h3>your AI key</h3>
-    <label>service<select id="preset"><option value="">other</option><option value="https://api.openai.com/v1">OpenAI</option><option value="https://generativelanguage.googleapis.com/v1beta/openai">Google Gemini</option><option value="https://api.groq.com/openai/v1">Groq</option><option value="https://openrouter.ai/api/v1">OpenRouter</option></select></label>
-    <label>service address<input id="url" placeholder="https://.../v1"></label>
-    <label>model name<input id="model"></label>
-    <label>key<input id="key" type="password"></label>
+    <label>paste your key<input id="key" type="password" placeholder="that's all you need"></label>
+    <p class="muted" id="using"></p>
+    <details>
+      <summary>another service (optional)</summary>
+      <label>service<select id="preset"><option value="">other</option><option value="https://api.openai.com/v1">OpenAI</option><option value="https://generativelanguage.googleapis.com/v1beta/openai">Google Gemini</option><option value="https://api.groq.com/openai/v1">Groq</option><option value="https://openrouter.ai/api/v1">OpenRouter</option></select></label>
+      <label>service address<input id="url" placeholder="https://.../v1"></label>
+      <label>model name<input id="model"></label>
+    </details>
     <p class="muted">The key is stored encrypted on this laptop. What you chat about is sent to that service.</p>
     <p id="problem" role="alert"></p>
     <button class="send" value="save">save</button> <button class="plain" type="button" id="cancel">close</button>
