@@ -10,3 +10,9 @@ body{display:flex;flex-direction:column;justify-content:flex-end;grid-template-c
 #out p{margin:4px 0;padding:12px 18px;border-radius:24px;background:var(--glass);white-space:pre-wrap;overflow-wrap:anywhere}
 #out .file{display:block;margin:4px 0;max-width:100%}
 @media (prefers-reduced-motion:reduce){#card{animation:none}}
+/* keep the pop-up as a bar, whatever the main window looks like */
+body{--glass:rgba(255,252,245,.7);gap:0;padding:14px;--ink:#172440}
+:root[data-sky=evening] body,:root[data-sky=night] body{--glass:rgba(23,36,64,.6);--ink:#F3ECE0}
+#wisp,body:not(.home) #wisp{width:58px;animation:none}
+#ask{width:100%}
+#box{background:var(--glass)}

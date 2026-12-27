@@ -32,45 +32,85 @@ function bubble (text, mine) {
   return b
 }
 
-function preview ({ list, confirm }) {
-  const box = document.createElement('div')
-  box.className = 'preview'
-  const lines = document.createElement('pre')
-  lines.textContent = list.join('\n')
-  box.append(lines)
-  for (const [label, yes] of [['yes, do it', true], ['no', false]]) {
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.className = yes ? 'send' : 'pill'
-    button.textContent = label
-    button.addEventListener('click', async () => {
-      box.querySelectorAll('button').forEach(b => { b.disabled = true })
-      bubble((await window.breezy.confirm(confirm, yes)).text, false)
-    })
-    box.append(button)
-  }
-  $('chat').append(box)
+// No chat log: one answer at a time in Breezy's cloud. Earlier ones become stars.
+function element (tag, text, className = '') {
+  const e = document.createElement(tag)
+  e.textContent = text // never as HTML: replies come from outside
+  e.className = className
+  return e
 }
+
+function cloud (said, ...content) {
+  document.body.classList.remove('home')
+  $('said').textContent = said ? '“' + said + '”' : ''
+  $('chat').hidden = false
+  $('chat').replaceChildren(...content)
+  $('chat').style.animation = 'none'
+  $('chat').offsetWidth // restarts the animation
+  $('chat').style.animation = ''
+  $('chat').scrollTop = 0
+}
+
+function goHome () {
+  hush()
+  document.body.classList.add('home')
+  $('chat').hidden = true
+  $('said').textContent = "what's on your mind?"
+}
+
+function star (said, text) {
+  const s = element('button', '✦', 'star')
+  s.title = said || text.slice(0, 60)
+  s.setAttribute('aria-label', 'earlier answer: ' + s.title)
+  s.addEventListener('click', () => cloud(said, element('p', text)))
+  $('stars').append(s)
+  while ($('stars').children.length > 12) $('stars').firstChild.remove()
+}
+
+function preview ({ list, confirm }) {
+  const tags = element('div', '', 'tags')
+  list.forEach((line, i) => {
+    const tag = element('span', line, 'tag')
+    tag.style.animationDelay = Math.min(i, 20) * 40 + 'ms'
+    tags.append(tag)
+  })
+  const buttons = [['yes, do it', true], ['no', false]].map(([label, yes]) => {
+    const button = element('button', label, yes ? 'send' : 'puff')
+    button.type = 'button'
+    button.addEventListener('click', async () => {
+      buttons.forEach(b => { b.disabled = true })
+      if (yes) tags.classList.add('away')
+      const done = await window.breezy.confirm(confirm, yes)
+      cloud('', element('p', done.text))
+      star('', done.text)
+    })
+    return button
+  })
+  return [tags, ...buttons]
+}
+
+let latest = 0
 
 async function send (text) {
   if (!text.trim()) return
-  document.body.classList.add('chatting', 'thinking')
-  bubble(text, true)
-  const answer = bubble('…', false)
+  const mine = ++latest
+  document.body.classList.add('thinking')
+  cloud(text, element('p', '. . .'))
   const reply = await window.breezy.say(text)
-  answer.textContent = reply.text
-  ;(reply.files || []).forEach((name, i) => {
-    const file = document.createElement('button')
-    file.className = 'pill file'
-    file.textContent = name
+  star(text, reply.text)
+  if (mine !== latest) return
+  const files = (reply.files || []).map((name, i) => {
+    const file = element('button', name, 'tag file')
     file.addEventListener('click', () => window.breezy.openResult(i, name))
-    $('chat').append(file)
+    return file
   })
-  if (reply.confirm) preview(reply)
-  answer.scrollIntoView()
+  cloud(text, element('p', reply.text), ...files, ...(reply.confirm ? preview(reply) : []))
   document.body.classList.remove('thinking')
-  if (speaking) talk(answer.textContent, prefs.voice, prefs.rate)
+  if (speaking) talk(reply.text, prefs.voice, prefs.rate)
 }
+
+$('wisp').addEventListener('click', goHome)
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('settings').open) goHome() })
 
 $('ask').addEventListener('submit', e => { e.preventDefault(); send($('box').value); $('box').value = '' })
 document.querySelectorAll('[data-say]').forEach(b => b.addEventListener('click', () => send(b.dataset.say)))
@@ -125,5 +165,5 @@ $('keys').addEventListener('submit', async e => {
   if (!problem) $('settings').close()
 })
 
-window.breezy.onNotice(text => { document.body.classList.add('chatting'); bubble(text, false) })
+window.breezy.onNotice(text => { cloud('', element('p', text)); star('', text) })
 window.breezy.onSummoned(() => $('box').focus())

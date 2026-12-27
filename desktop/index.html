@@ -6,23 +6,24 @@
 <title>Breezy Assistant</title>
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
-<aside>
-  <img id="wisp" src="images/wisp.png" alt="Breezy">
-  <h1 id="hi">HI THERE</h1>
-  <p class="muted" id="status">what's on your mind?</p>
+<body class="home">
+<header>
+  <div id="stars" aria-label="earlier answers"></div>
+  <button id="voice" class="puff" aria-pressed="false">voice off</button><button id="gear" class="puff">settings</button>
+</header>
+<h1 id="hi">HI THERE</h1>
+<p id="said" class="muted">what's on your mind?</p>
+<div id="stage">
   <nav aria-label="things to try">
-    <button class="card" data-say="tidy my downloads"><b>tidy downloads</b><span>sort loose files into folders</span></button>
-    <button class="card" data-fill="find my file "><b>find a file</b><span>type part of its name</span></button>
-    <button class="card" data-say="good morning"><b>brief me</b><span>the day and your laptop</span></button>
-    <button class="card" data-say="how is my laptop"><b>laptop check</b><span>memory and storage</span></button>
+    <button class="float one" data-say="tidy my downloads">tidy downloads</button>
+    <button class="float two" data-fill="find my file ">find a file</button>
+    <button class="float three" data-say="good morning">brief me</button>
+    <button class="float four" data-say="how is my laptop">laptop check</button>
   </nav>
-  <div class="foot"><button id="voice" class="pill" aria-pressed="false">voice off</button><button id="gear" class="pill">settings</button></div>
-</aside>
-<div class="talk">
-  <main id="chat" aria-live="polite"><p id="empty" class="muted">say something, or pick one on the left</p></main>
-  <form id="ask"><input id="box" autocomplete="off" placeholder="type to breezy" autofocus><button class="send">send</button></form>
+  <main id="chat" aria-live="polite" hidden></main>
+  <img id="wisp" src="images/wisp.png" alt="Breezy. Click to go back to the start.">
 </div>
+<form id="ask"><input id="box" autocomplete="off" placeholder="tell breezy..." autofocus><button class="send">go</button></form>
 <dialog id="settings">
   <form method="dialog" id="keys">
     <h2>settings</h2>

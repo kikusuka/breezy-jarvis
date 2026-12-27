@@ -11,34 +11,50 @@ button,input,select{font:inherit;color:inherit;border:0;background:transparent}
 button{cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #72A9EA;outline-offset:2px}
 .muted{color:var(--muted);margin:4px 0}
-aside,.talk{min-height:0;border-radius:32px;background:var(--glass)}
-aside{display:flex;flex-direction:column;align-items:center;padding:16px;overflow-y:auto;text-align:center}
-.talk{display:flex;flex-direction:column;padding:16px}
-h1{margin:4px 0 0;font-size:1.6rem}
-#wisp{width:130px;flex:none;animation:bob 3.2s ease-in-out infinite}
-body.thinking #wisp{animation:sway 1.8s ease-in-out infinite}
-@keyframes bob{50%{transform:translateY(-8px)}}
-@keyframes sway{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
-@media (prefers-reduced-motion:reduce){#wisp{animation:none!important}}
-nav{width:100%;display:flex;flex-direction:column;gap:8px;margin:14px 0}
-.card{text-align:left;padding:10px 18px;border-radius:20px;background:var(--glass);transition:transform .15s}
-.card:hover{transform:translateX(4px)}
-.card b{display:block}
-.card span{font-size:.82rem;color:var(--muted)}
-.foot{display:flex;gap:8px;justify-content:center;margin-top:auto}
-.pill,#box{background:var(--pill) center/100% 100% no-repeat;padding:10px 20px;border-radius:28px}
-.send{background:url(images/pill_blue.png) center/100% 100% no-repeat;color:#172440;padding:12px 26px;border-radius:28px}
-#chat{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:4px 6px}
-#empty{margin:auto}
-body.chatting #empty{display:none}
-.bubble{max-width:75%;flex:none;padding:14px 22px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card) center/100% 100% no-repeat;align-self:flex-start;user-select:text}
-.mine{align-self:flex-end;background-image:url(images/pill_blue.png);color:#172440}
-#ask{display:flex;gap:10px;margin-top:12px}
-#box{flex:1;min-width:0;padding:14px 24px}
-.file{flex:none;align-self:flex-start;max-width:75%;overflow-wrap:anywhere;text-align:left}
-.preview{align-self:stretch;flex:none}
-.preview pre{max-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-all;background:#172440;color:#F3ECE0;border-radius:18px;padding:12px 18px;font:inherit;font-size:.85rem}
-.preview button{margin-right:8px}
+body{--cloud:rgba(255,253,246,.95);--ink:#172440}
+:root[data-sky=evening] body,:root[data-sky=night] body{--cloud:rgba(46,68,122,.95);--ink:#F3ECE0}
+header{display:flex;align-items:center;gap:8px}
+#stars{margin-right:auto;display:flex;gap:2px}
+.star{font-size:1.3rem;color:#FFE59A;text-shadow:0 0 8px #C99A2E;padding:2px 6px;animation:twinkle 2.8s ease-in-out infinite}
+.star:nth-child(even){animation-delay:1.4s;font-size:1rem}
+.puff{background:var(--cloud);color:var(--ink);border-radius:30px;padding:8px 18px}
+h1{margin:0;text-align:center;font-size:2rem}
+#said{text-align:center;min-height:1.4em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:none}
+body:not(.home) h1{display:none}
+#stage{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px}
+#wisp{width:210px;flex:none;cursor:pointer;animation:bob 3.2s ease-in-out infinite}
+body:not(.home) #wisp{width:130px}
+body.thinking #wisp{animation:sway 1.6s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-12px)}}
+@keyframes sway{25%{transform:rotate(-9deg)}75%{transform:rotate(9deg)}}
+@keyframes twinkle{50%{opacity:.45}}
+@keyframes drift{50%{transform:translate(8px,-10px)}}
+@keyframes grow{from{transform:scale(.6);opacity:0}}
+/* A cloud: a soft pill with two bumps on top and a little puff pointing at Breezy */
+#chat,.float{position:relative;background:var(--cloud);color:var(--ink);box-shadow:0 8px 22px rgba(20,40,90,.16)}
+#chat{width:min(620px,90%);min-height:0;max-height:55%;overflow-y:auto;border-radius:44px;padding:22px 34px;text-align:center;animation:grow .35s cubic-bezier(.2,1.4,.4,1);user-select:text}
+#chat p{margin:0 0 8px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:1.15rem}
+nav{display:contents}
+body:not(.home) nav{display:none}
+.float{position:absolute;border-radius:60px;padding:22px 30px;font-size:1.05rem;animation:drift 6s ease-in-out infinite}
+.float::before,.float::after{content:'';position:absolute;background:var(--cloud);border-radius:50%;z-index:-1}
+.float::before{width:56px;height:56px;left:24%;top:-22px}
+.float::after{width:40px;height:40px;right:22%;top:-13px}
+.float:hover{filter:brightness(1.08);animation-play-state:paused}
+.one{left:9%;top:16%}.two{right:10%;top:10%;animation-delay:-1.5s}.three{left:14%;bottom:14%;animation-delay:-3s}.four{right:13%;bottom:18%;animation-delay:-4.5s}
+.tags{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0 14px}
+.tag{background:#BFE0F8;color:#172440;border-radius:14px;padding:6px 12px;font-size:.85rem;overflow-wrap:anywhere;animation:grow .3s backwards}
+.tag:nth-child(odd){transform:rotate(-1.5deg)}.tag:nth-child(even){transform:rotate(1.5deg)}
+.tags.away .tag{transition:transform .5s,opacity .5s;transform:translateY(-60px) rotate(12deg);opacity:0}
+.file{margin:4px}
+#chat .send,#chat>.puff{margin:0 5px}
+#chat>.puff{background:#2F4A85;color:#F3ECE0}
+#ask{display:flex;gap:10px;width:min(620px,100%);align-self:center}
+#box{flex:1;min-width:0;padding:16px 28px;background:var(--cloud);color:var(--ink);border-radius:40px}
+#box::placeholder{color:var(--ink);opacity:.6}
+.send{background:url(images/pill_blue.png) center/100% 100% no-repeat;color:#172440;padding:12px 28px;border-radius:40px}
+@media (max-width:760px),(max-height:520px){nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;order:2}.float{position:static;padding:10px 18px}.float::before,.float::after{display:none}#wisp{width:130px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 dialog{color:#F3ECE0;background:#22386A;border:2px solid #8CC8F0;border-radius:32px;padding:24px 28px;width:min(520px,94vw);max-height:92vh;overflow-y:auto;color-scheme:dark;scrollbar-width:thin;scrollbar-color:#8CC8F0 transparent}
 dialog::backdrop{background:rgba(14,23,43,.45)}
 dialog h2{margin:0 0 12px}
@@ -52,8 +68,5 @@ dialog section{min-height:230px}
 .tabs button[aria-selected=true]{background:#8CC8F0;color:#172440}
 dialog .foot{justify-content:flex-end;margin-top:8px}
 details summary{cursor:pointer;margin:8px 0}
-@media (max-width:700px){body{grid-template-columns:1fr;grid-template-rows:auto 1fr}aside{flex-direction:row;flex-wrap:wrap;justify-content:space-between;padding:10px}#wisp{width:54px}nav,#status{display:none}.foot{margin:0}}
-.bubble{background:var(--glass);border-radius:26px 26px 26px 8px;animation:pop .22s ease-out}
-.bubble.mine{background:#8CC8F0;border-radius:26px 26px 8px 26px}
-.pill,#box{background:var(--glass)}
-@keyframes pop{from{transform:translateY(8px);opacity:0}}
+body{display:flex;flex-direction:column;gap:8px;padding:14px 20px 20px}
+:root[data-sky=day] .star{color:#E8A317;text-shadow:0 0 6px #fff;font-size:1.6rem}
