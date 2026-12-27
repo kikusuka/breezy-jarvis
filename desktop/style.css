@@ -53,3 +53,7 @@ dialog section{min-height:230px}
 dialog .foot{justify-content:flex-end;margin-top:8px}
 details summary{cursor:pointer;margin:8px 0}
 @media (max-width:700px){body{grid-template-columns:1fr;grid-template-rows:auto 1fr}aside{flex-direction:row;flex-wrap:wrap;justify-content:space-between;padding:10px}#wisp{width:54px}nav,#status{display:none}.foot{margin:0}}
+.bubble{background:var(--glass);border-radius:26px 26px 26px 8px;animation:pop .22s ease-out}
+.bubble.mine{background:#8CC8F0;border-radius:26px 26px 8px 26px}
+.pill,#box{background:var(--glass)}
+@keyframes pop{from{transform:translateY(8px);opacity:0}}

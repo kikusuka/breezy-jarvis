@@ -73,3 +73,8 @@ test('tidy, delete and keys', async () => {
   assert.equal(whose('sk-abc').name, 'OpenAI')
   assert.equal(pickModel(whose('AIzaX'), ['models/gemini-2.0-flash', 'models/gemini-10.0-flash']), 'gemini-10.0-flash')
 })
+
+test('spare models', () => {
+  const { whose, others } = require('../keys')
+  assert.deepEqual(others(whose('AIzaX'), ['models/gemini-3.0-flash', 'models/gemini-2.5-flash', 'models/gemini-2.5-flash-lite', 'models/embed'], 'gemini-3.0-flash'), ['gemini-2.5-flash', 'gemini-2.5-flash-lite'])
+})

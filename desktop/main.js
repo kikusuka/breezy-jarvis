@@ -1,14 +1,15 @@
-const { app, BrowserWindow, ipcMain, shell, safeStorage, Menu, Tray, Notification, globalShortcut, nativeImage, net } = require('electron')
+const { app, BrowserWindow, ipcMain, shell, safeStorage, Menu, Tray, Notification, globalShortcut, nativeImage, net, screen } = require('electron')
 const fs = require('fs')
 const path = require('path')
 const { execFile } = require('child_process')
 const { parse, pickShortcut } = require('./rules')
 const { findFiles, health, Memory, safeToOpen } = require('./skills')
 const tidy = require('./tidy')
-const { connect } = require('./keys')
+const { connect, spares } = require('./keys')
 require('./speak')
 
 let window = null
+let pop = null
 let tray = null
 let quitting = false
 let results = [] // the last file search; the screen can only ask to open one of these
@@ -19,6 +20,31 @@ function summon () {
   window.focus()
   window.webContents.send('summoned')
 }
+
+function makePop () {
+  pop = new BrowserWindow({
+    width: 640, height: 480, show: false, frame: false, transparent: true, resizable: false,
+    alwaysOnTop: true, skipTaskbar: true,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false }
+  })
+  pop.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  pop.webContents.on('will-navigate', e => e.preventDefault())
+  pop.loadFile(path.join(__dirname, 'pop.html'))
+  pop.on('blur', () => pop.hide())
+  pop.on('close', e => { if (!quitting) { e.preventDefault(); pop.hide() } })
+}
+
+function togglePop () {
+  if (pop.isVisible()) return pop.hide()
+  const { workArea: a } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+  pop.setBounds({ x: Math.round(a.x + (a.width - 640) / 2), y: a.y + a.height - 490, width: 640, height: 480 })
+  pop.show()
+  pop.focus()
+  pop.webContents.send('summoned')
+}
+
+ipcMain.handle('hide-pop', () => pop.hide())
+ipcMain.handle('open-full', () => { pop.hide(); summon() })
 
 function remindLater ({ ms, about }) {
   if (!(ms > 0 && ms <= 86400000)) return 'I can do timers up to 24 hours.'
@@ -84,13 +110,21 @@ async function chat (said) {
   history.push({ role: 'user', content: said })
   history.splice(0, Math.max(0, history.length - 12))
   try {
-    const reply = await net.fetch(s.url + '/chat/completions', {
+    const send = model => net.fetch(s.url + '/chat/completions', {
       method: 'POST',
       redirect: 'error', // never send the key anywhere else
       signal: AbortSignal.timeout(45000),
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
-      body: JSON.stringify({ model: s.model, messages: [{ role: 'system', content: instructions }, ...history] })
+      body: JSON.stringify({ model, messages: [{ role: 'system', content: instructions }, ...history] })
     })
+    let reply = await send(s.model)
+    // Only a service we recognise, at its own address, gets the key for a second try
+    if ([404, 429, 500, 503].includes(reply.status)) {
+      for (const model of await spares(key, s.model, (u, o) => u.startsWith(s.url + '/') ? net.fetch(u, o) : Promise.reject(new Error('other address')))) {
+        const next = await send(model)
+        if (next.ok) { reply = next; store({ model }); break }
+      }
+    }
     if (!reply.ok) {
       const why = (await reply.text()).match(/"message"\s*:\s*"([^"]{1,200})/)
       return `Your AI service said no (error ${reply.status}${why ? ': ' + why[1].split(key).join('your key') : ''}).`
@@ -235,7 +269,7 @@ const store = values => fs.writeFileSync(settingsFile(), JSON.stringify({ ...loa
 
 function useShortcut (keys) {
   globalShortcut.unregisterAll()
-  return globalShortcut.register(keys, () => window.isFocused() ? window.hide() : summon())
+  return globalShortcut.register(keys, togglePop)
 }
 
 ipcMain.handle('prefs', () => prefs())
@@ -285,6 +319,7 @@ app.whenReady().then(() => {
     { label: 'Quit', click: () => app.quit() }
   ]))
   tray.on('click', summon)
+  makePop()
   useShortcut(prefs().shortcut)
 })
 

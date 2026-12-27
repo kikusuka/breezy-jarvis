@@ -1,0 +1,12 @@
+/* The little bar that the shortcut brings up */
+body{display:flex;flex-direction:column;justify-content:flex-end;grid-template-columns:none;padding:14px;background:transparent;overflow:hidden}
+#card{background:var(--bg) var(--sky) center/cover;border:2px solid #72A9EA;border-radius:40px;padding:10px;box-shadow:0 6px 14px rgba(14,23,43,.4);animation:rise .28s cubic-bezier(.2,1.4,.4,1)}
+@keyframes rise{from{transform:translateY(40px) scale(.94);opacity:0}}
+#ask{margin:0;align-items:center}
+#wisp{width:58px;height:58px;object-fit:contain}
+#box{background:var(--glass);border-radius:30px}
+.chip{background:var(--glass);border-radius:20px;padding:8px 16px}
+#out{max-height:340px;overflow-y:auto;padding:6px 8px 12px}
+#out p{margin:4px 0;padding:12px 18px;border-radius:24px;background:var(--glass);white-space:pre-wrap;overflow-wrap:anywhere}
+#out .file{display:block;margin:4px 0;max-width:100%}
+@media (prefers-reduced-motion:reduce){#card{animation:none}}

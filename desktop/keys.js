@@ -18,6 +18,23 @@ function pickModel (provider, ids) {
   return provider.name === 'OpenRouter' ? 'openrouter/auto' : null
 }
 
+/** Other models of the same service, best first, for when one is busy, retired or out of free quota. */
+function others (provider, ids, not) {
+  const names = ids.map(id => id.replace(/^models\//, ''))
+  return [...new Set(provider.like.flatMap(p => names.filter(n => p.test(n)).sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))))]
+    .filter(n => n !== not).slice(0, 4)
+}
+
+async function spares (key, not, get = fetch) {
+  const provider = whose(key)
+  if (!provider) return []
+  const headers = provider.name === 'Anthropic' ? { 'x-api-key': key, 'anthropic-version': '2023-06-01' } : { Authorization: 'Bearer ' + key }
+  try {
+    const reply = await get(provider.url + '/models', { headers, redirect: 'error', signal: AbortSignal.timeout(20000) })
+    return reply.ok ? others(provider, (await reply.json()).data.map(m => m.id), not) : []
+  } catch { return [] }
+}
+
 /** Asks the key's own service which models it has. The key goes nowhere else. */
 async function connect (key, get = fetch) {
   const provider = whose(key)
@@ -33,4 +50,4 @@ async function connect (key, get = fetch) {
   }
 }
 
-module.exports = { whose, pickModel, connect }
+module.exports = { whose, pickModel, others, spares, connect }
