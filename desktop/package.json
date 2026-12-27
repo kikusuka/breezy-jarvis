@@ -1,11 +1,11 @@
 {
   "name": "breezy-assistant",
   "productName": "Breezy Assistant",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Breezy Assistant for laptops",
   "author": "Breezy",
   "main": "main.js",
-  "scripts": { "start": "electron .", "test": "node --test", "dist": "electron-builder --win portable --publish never" },
+  "scripts": { "start": "electron .", "test": "node --test", "dist": "electron-builder --win nsis --publish never" },
   "dependencies": { "sherpa-onnx-node": "1.13.8" },
   "devDependencies": { "electron": "^45.8.2", "electron-builder": "^26.18.0" },
   "build": {
@@ -14,6 +14,6 @@
     "asarUnpack": ["node_modules/sherpa-onnx*/**"],
     "extraResources": [{ "from": "voice", "to": "voice" }],
     "win": { "icon": "images/icon.png" },
-    "portable": { "artifactName": "Breezy-Assistant.exe" }
+    "nsis": { "artifactName": "Breezy-Assistant-Setup.exe", "oneClick": true, "perMachine": false, "createDesktopShortcut": true, "shortcutName": "Breezy Assistant" }
   }
 }
