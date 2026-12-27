@@ -7,30 +7,45 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><button id="voice" class="plain" aria-pressed="false">voice off</button><button id="gear" class="plain">settings</button></header>
-<img id="wisp" src="images/wisp.png" alt="Breezy">
-<section id="intro">
+<aside>
+  <img id="wisp" src="images/wisp.png" alt="Breezy">
   <h1 id="hi">HI THERE</h1>
-  <p class="muted">what's on your mind?</p>
-  <p><button class="pill" data-say="open youtube">open youtube</button> <button class="pill" data-say="good morning">good morning</button></p>
-  <p class="muted">Set your shortcut and more in settings</p>
-</section>
-<main id="chat" aria-live="polite"></main>
-<form id="ask"><input id="box" autocomplete="off" placeholder="type to breezy" autofocus><button class="send">send</button></form>
+  <p class="muted" id="status">what's on your mind?</p>
+  <nav aria-label="things to try">
+    <button class="card" data-say="tidy my downloads"><b>tidy downloads</b><span>sort loose files into folders</span></button>
+    <button class="card" data-fill="find my file "><b>find a file</b><span>type part of its name</span></button>
+    <button class="card" data-say="good morning"><b>brief me</b><span>the day and your laptop</span></button>
+    <button class="card" data-say="how is my laptop"><b>laptop check</b><span>memory and storage</span></button>
+  </nav>
+  <div class="foot"><button id="voice" class="pill" aria-pressed="false">voice off</button><button id="gear" class="pill">settings</button></div>
+</aside>
+<div class="talk">
+  <main id="chat" aria-live="polite"><p id="empty" class="muted">say something, or pick one on the left</p></main>
+  <form id="ask"><input id="box" autocomplete="off" placeholder="type to breezy" autofocus><button class="send">send</button></form>
+</div>
 <dialog id="settings">
   <form method="dialog" id="keys">
     <h2>settings</h2>
-    <h3>you</h3>
-    <label>your name<input id="name" maxlength="30"></label>
-    <h3>look and voice</h3>
-    <label>sky<select id="sky"><option value="auto">follow the time</option><option value="day">day</option><option value="evening">evening</option><option value="night">night</option></select></label>
-    <label>voice<select id="voicePick"></select></label>
-    <label>talking speed<input id="rate" type="range" min="0.6" max="1.6" step="0.1"></label>
-    <button class="plain" type="button" id="hear">hear it</button>
-    <h3>on this laptop</h3>
-    <label>shortcut to call me<select id="shortcut"><option value="CommandOrControl+Shift+B">Ctrl + Shift + B</option><option value="Alt+Space">Alt + Space</option><option value="CommandOrControl+Shift+Space">Ctrl + Shift + Space</option></select></label>
-    <label class="check"><input id="startup" type="checkbox"> start when Windows starts</label>
-    <h3>your AI key</h3>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="you" aria-selected="true">you</button>
+      <button type="button" role="tab" data-tab="voicetab" aria-selected="false">look and voice</button>
+      <button type="button" role="tab" data-tab="laptop" aria-selected="false">laptop</button>
+      <button type="button" role="tab" data-tab="ai" aria-selected="false">AI key</button>
+    </div>
+    <section id="you">
+      <label>your name<input id="name" maxlength="30"></label>
+    </section>
+    <section id="voicetab" hidden>
+      <label>sky<select id="sky"><option value="auto">follow the time</option><option value="day">day</option><option value="evening">evening</option><option value="night">night</option></select></label>
+      <label>voice<select id="voicePick"></select></label>
+      <label>talking speed<input id="rate" type="range" min="0.6" max="1.6" step="0.1"></label>
+      <button class="chip" type="button" id="hear">hear it</button>
+    </section>
+    <section id="laptop" hidden>
+      <label>shortcut to call me<select id="shortcut"><option value="CommandOrControl+Shift+B">Ctrl + Shift + B</option><option value="Alt+Space">Alt + Space</option><option value="CommandOrControl+Shift+Space">Ctrl + Shift + Space</option></select></label>
+      <label class="check"><input id="startup" type="checkbox"> start when Windows starts</label>
+    </section>
+    <section id="ai" hidden>
     <label>paste your key<input id="key" type="password" placeholder="that's all you need"></label>
     <p class="muted" id="using"></p>
     <details>
@@ -40,8 +55,9 @@
       <label>model name<input id="model"></label>
     </details>
     <p class="muted">The key is stored encrypted on this laptop. What you chat about is sent to that service.</p>
+    </section>
     <p id="problem" role="alert"></p>
-    <button class="send" value="save">save</button> <button class="plain" type="button" id="cancel">close</button>
+    <div class="foot"><button class="chip" type="button" id="cancel">close</button><button class="send" value="save">save</button></div>
   </form>
 </dialog>
 <script src="app.js"></script>

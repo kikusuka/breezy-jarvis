@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, safeStorage, Menu, Tray, Notification, globalShortcut, nativeImage } = require('electron')
+const { app, BrowserWindow, ipcMain, shell, safeStorage, Menu, Tray, Notification, globalShortcut, nativeImage, net } = require('electron')
 const fs = require('fs')
 const path = require('path')
 const { execFile } = require('child_process')
@@ -6,6 +6,7 @@ const { parse, pickShortcut } = require('./rules')
 const { findFiles, health, Memory, safeToOpen } = require('./skills')
 const tidy = require('./tidy')
 const { connect } = require('./keys')
+require('./speak')
 
 let window = null
 let tray = null
@@ -83,19 +84,24 @@ async function chat (said) {
   history.push({ role: 'user', content: said })
   history.splice(0, Math.max(0, history.length - 12))
   try {
-    const reply = await fetch(s.url + '/chat/completions', {
+    const reply = await net.fetch(s.url + '/chat/completions', {
       method: 'POST',
       redirect: 'error', // never send the key anywhere else
       signal: AbortSignal.timeout(45000),
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
       body: JSON.stringify({ model: s.model, messages: [{ role: 'system', content: instructions }, ...history] })
     })
-    if (!reply.ok) return `Your AI service said no, error ${reply.status}.`
+    if (!reply.ok) {
+      const why = (await reply.text()).match(/"message"\s*:\s*"([^"]{1,200})/)
+      return `Your AI service said no (error ${reply.status}${why ? ': ' + why[1].split(key).join('your key') : ''}).`
+    }
     const text = (await reply.json()).choices[0].message.content.trim()
     history.push({ role: 'assistant', content: text })
     return text
-  } catch {
-    return "I couldn't reach your AI service."
+  } catch (e) {
+    if (e.name === 'TimeoutError') return 'Your AI service took too long to answer. Try again.'
+    const why = String(e.cause?.code || e.message).split(key).join('your key').slice(0, 120)
+    return `I couldn't reach ${new URL(s.url).host} (${why}). Check your internet, or paste your key again in settings.`
   }
 }
 
@@ -194,7 +200,7 @@ ipcMain.handle('save', async (_, { url, model, key }) => {
   url = String(url).trim().replace(/\/+$/, '')
   key = String(key).trim()
   if (key && !url) {
-    const found = await connect(key)
+    const found = await connect(key, (u, o) => net.fetch(u, o))
     if (found.problem) return found.problem
     url = found.url
     model = found.model
@@ -221,7 +227,8 @@ const prefs = () => {
     voice: s.voice || '',
     rate: s.rate >= 0.6 && s.rate <= 1.6 ? s.rate : 1,
     shortcut: shortcutChoices.includes(s.shortcut) ? s.shortcut : shortcutChoices[0],
-    startup: !!s.startup
+    startup: !!s.startup,
+    speaking: s.speaking !== false
   }
 }
 const store = values => fs.writeFileSync(settingsFile(), JSON.stringify({ ...load(), ...values }))
@@ -232,6 +239,7 @@ function useShortcut (keys) {
 }
 
 ipcMain.handle('prefs', () => prefs())
+ipcMain.handle('set-speaking', (_, on) => store({ speaking: !!on }))
 ipcMain.handle('set-prefs', (_, v) => {
   const old = prefs()
   store({
@@ -254,9 +262,9 @@ app.whenReady().then(() => {
   if (!first) return
   Menu.setApplicationMenu(null)
   window = new BrowserWindow({
-    width: 460,
-    height: 760,
-    minWidth: 360,
+    width: 1000,
+    height: 700,
+    minWidth: 420,
     minHeight: 520,
     backgroundColor: '#172440',
     icon: path.join(__dirname, 'images', 'wisp.png'),

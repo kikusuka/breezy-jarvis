@@ -9,8 +9,37 @@ function look () {
   $('hi').textContent = prefs.name ? 'HI ' + prefs.name.toUpperCase() : 'HI THERE'
 }
 
-function talk (text, voice = prefs.voice, rate = prefs.rate) {
+const audio = new AudioContext()
+let playing = null
+let turn = 0
+
+function hush () {
+  turn++
   speechSynthesis.cancel()
+  playing?.stop()
+  playing = null
+}
+
+// Breezy's own voice, one sentence at a time so it starts sooner. A Windows voice is the fallback.
+async function talk (text, voice = prefs.voice, rate = prefs.rate) {
+  hush()
+  const mine = turn
+  if (!voice) {
+    const parts = text.match(/[^.!?\n]+[.!?]*/g) || []
+    for (const [i, part] of parts.entries()) {
+      const made = await window.breezy.speak(part, rate)
+      if (mine !== turn) return
+      if (!made) break
+      const buffer = audio.createBuffer(1, made.samples.length, made.rate)
+      buffer.copyToChannel(made.samples, 0)
+      playing = audio.createBufferSource()
+      playing.buffer = buffer
+      playing.connect(audio.destination)
+      await new Promise(done => { playing.onended = done; playing.start() })
+      if (mine !== turn) return
+      if (i === parts.length - 1) return
+    }
+  }
   const u = new SpeechSynthesisUtterance(text)
   u.voice = speechSynthesis.getVoices().find(v => v.name === voice) || null
   u.rate = rate
@@ -19,12 +48,17 @@ function talk (text, voice = prefs.voice, rate = prefs.rate) {
 
 function listVoices () {
   const chosen = $('voicePick').value || prefs.voice
-  $('voicePick').replaceChildren(new Option('Windows default', ''), ...speechSynthesis.getVoices().map(v => new Option(v.name, v.name)))
+  $('voicePick').replaceChildren(new Option('Breezy (Jenny)', ''), ...speechSynthesis.getVoices().map(v => new Option(v.name, v.name)))
   $('voicePick').value = chosen
 }
 speechSynthesis.addEventListener('voiceschanged', listVoices)
-window.breezy.prefs().then(p => { prefs = p; look(); listVoices() })
+window.breezy.prefs().then(p => { prefs = p; speaking = p.speaking; showVoice(); look(); listVoices() })
 look()
+
+function showVoice () {
+  $('voice').textContent = speaking ? 'voice on' : 'voice off'
+  $('voice').setAttribute('aria-pressed', speaking)
+}
 
 function bubble (text, mine) {
   const b = document.createElement('div')
@@ -79,10 +113,17 @@ $('ask').addEventListener('submit', e => { e.preventDefault(); send($('box').val
 document.querySelectorAll('[data-say]').forEach(b => b.addEventListener('click', () => send(b.dataset.say)))
 $('voice').addEventListener('click', () => {
   speaking = !speaking
-  if (!speaking) speechSynthesis.cancel()
-  $('voice').textContent = speaking ? 'voice on' : 'voice off'
-  $('voice').setAttribute('aria-pressed', speaking)
+  if (!speaking) hush()
+  showVoice()
+  window.breezy.setSpeaking(speaking)
 })
+document.querySelectorAll('[data-fill]').forEach(b => b.addEventListener('click', () => { $('box').value = b.dataset.fill; $('box').focus() }))
+document.querySelectorAll('[role=tab]').forEach(tab => tab.addEventListener('click', () => {
+  document.querySelectorAll('[role=tab]').forEach(t => {
+    t.setAttribute('aria-selected', t === tab)
+    $(t.dataset.tab).hidden = t !== tab
+  })
+}))
 $('gear').addEventListener('click', async () => {
   const s = await window.breezy.settings()
   prefs = await window.breezy.prefs()

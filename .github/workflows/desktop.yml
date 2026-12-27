@@ -16,6 +16,18 @@ jobs:
           node-version: 22
       - run: npm install
       - run: npm test
+      - name: Get Breezy's voice
+        shell: bash
+        run: |
+          base=https://github.com/k2-fsa/sherpa-onnx/releases/download
+          name=vits-piper-en_GB-jenny_dioco-medium
+          curl -sSfL $base/tts-models/$name.tar.bz2 | tar xj
+          mkdir voice
+          cp $name/en_GB-jenny_dioco-medium.onnx voice/voice.onnx
+          cp -r $name/tokens.txt $name/espeak-ng-data voice/
+          cp $name/MODEL_CARD voice/ || true
+      - name: Check the voice speaks on Windows
+        run: node voice-check.js
       - run: npm run dist
       - uses: actions/upload-artifact@v4
         with:
