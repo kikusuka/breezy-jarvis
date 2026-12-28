@@ -5,7 +5,7 @@
   "description": "Breezy Assistant for laptops",
   "author": "Breezy",
   "main": "main.js",
-  "scripts": { "start": "electron .", "test": "node --test", "dist": "electron-builder --win nsis --publish never" },
+  "scripts": { "start": "electron .", "test": "node --test test/rules.test.js", "dist": "electron-builder --win nsis --publish never" },
   "dependencies": { "qrcode": "^1.5.4", "sherpa-onnx-node": "1.13.8" },
   "devDependencies": { "electron": "^45.8.2", "electron-builder": "^26.18.0" },
   "build": {
