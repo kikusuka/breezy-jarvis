@@ -20,8 +20,8 @@ function parse (input) {
   if ((m = t.match(/^remind me in (\d+) (second|minute|hour)s? (?:to |about )?(.+)$/i))) {
     return { type: 'timer', ms: m[1] * units[m[2].toLowerCase()], about: `Reminder: ${m[3]}` }
   }
-  if ((m = t.match(/^(?:find|search for|where is|where's) (?:my |the |a )?(?:file (?:called |named )?)?(.+?) file$/i)) ||
-      (m = t.match(/^find (?:my |the |a )?file (?:called |named )?(.+)$/i))) return { type: 'files', words: m[1] }
+  if ((m = t.match(/^(?:find|search for|where is|where's) (?:my |the |a )?(?:file (?:(?:called|nam+ed) )?)?(.+?) file$/i)) ||
+      (m = t.match(/^find (?:my |the |a )?file (?:(?:called|nam+ed) )?(.+)$/i))) return { type: 'files', words: m[1] }
   const pc = (action, extra) => ({ type: 'pc', action, ...extra })
   if (/^(volume up|louder|turn (it|the volume) up|increase (the )?volume)$/i.test(t)) return pc('louder')
   if (/^(volume down|quieter|turn (it|the volume) down|(lower|decrease) (the )?volume)$/i.test(t)) return pc('quieter')

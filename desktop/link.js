@@ -24,14 +24,14 @@ function open (key, box, label) {
 
 /** Only addresses from a home network, never the open internet. */
 const local = address => /^(::ffff:)?(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)/.test(address || '') || address === '::1'
-const addresses = () => Object.values(os.networkInterfaces()).flat().filter(a => a.family === 'IPv4' && !a.internal && local(a.address)).map(a => a.address)
+const addresses = () => Object.values(os.networkInterfaces()).flat().filter(a => a.family === 'IPv4' && !a.internal && local(a.address))  .map(a => a.address).sort((a, b) => b.startsWith('192.168.') - a.startsWith('192.168.')) // home Wi-Fi before virtual adapters
 
 /**
  * saved: () => Buffer key of the paired phone, or null
  * approve: (name, code) => Promise<boolean>, asks the person at the laptop
  * keep: (key, name) stores it. handle: (request) => Promise<reply>
  */
-function createLink ({ saved, approve, keep, handle, now = Date.now }) {
+function createLink ({ saved, approve, keep, handle, reached = () => {}, now = Date.now }) {
   let offer = null
   let busy = false
   const seen = new Map()
@@ -47,6 +47,7 @@ function createLink ({ saved, approve, keep, handle, now = Date.now }) {
     const phonePublic = Buffer.from(String(message.pub), 'base64')
     const hello = open(current.secret, message.box, 'pair' + message.pub) // throws unless they saw this QR
     offer = null // one QR, one try
+    reached()
     busy = true
     const mine = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
     const shared = crypto.diffieHellman({ privateKey: mine.privateKey, publicKey: crypto.createPublicKey({ key: phonePublic, format: 'der', type: 'spki' }) })

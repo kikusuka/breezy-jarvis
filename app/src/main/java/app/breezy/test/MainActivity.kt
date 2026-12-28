@@ -417,13 +417,15 @@ class MainActivity : Activity() {
             addView(row("Only my voice", voiceState) { myVoice() })
             val heads = Switch(this@MainActivity).apply {
                 isChecked = HeadsUp.on(this@MainActivity)
-                setOnCheckedChangeListener { _, on -> HeadsUp.set(this@MainActivity, on) }
+                setOnCheckedChangeListener { _, on -> HeadsUp.set(this@MainActivity, on); showState() }
             }
-            addView(row("Heads-ups", detail("I speak up before calendar events and when the battery is low. Needs Calendar allowed and Hey Breezy everywhere on."), heads))
+            headsState = detail(headsStatus())
+            addView(row("Heads-ups", headsState!!, heads))
             addView(row("Offline hearing", earsState) { ears() })
             if (Link.supported) {
                 addView(heading("my laptop"))
-                addView(row("Link my laptop", detail("Scan the code in Breezy on your laptop. Then say: volume up on my laptop.")) {
+                linkState = detail(Link.status(this@MainActivity))
+                addView(row("Link my laptop", linkState!!) {
                     Link.scan(this@MainActivity)
                 })
                 unlinkRow = row("Unlink", detail("Forget the laptop on this phone")) {
@@ -460,7 +462,8 @@ class MainActivity : Activity() {
             addView(row("Calls", phoneState) {
                 requestPermissions(arrayOf(Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.CALL_PHONE), 2)
             })
-            addView(row("Calendar", detail("For your morning briefing. Tap to allow.")) {
+            calendarState = detail(calendarStatus())
+            addView(row("Calendar", calendarState!!) {
                 requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), 6)
             })
             addView(row("Contacts", contactState) {
@@ -508,9 +511,25 @@ class MainActivity : Activity() {
     }
 
     private var unlinkRow: View? = null
+    private var linkState: TextView? = null
+    private var headsState: TextView? = null
+    private var calendarState: TextView? = null
+
+    private fun calendarAllowed() = checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+    private fun calendarStatus() = if (calendarAllowed()) "✓ Allowed" else "Not allowed yet. Tap to allow."
+    private fun headsStatus(): String {
+        if (!HeadsUp.on(this)) return "Off. I can speak up before events and when the battery is low."
+        val missing = listOfNotNull(
+            if (WakeService.instance == null) "Hey Breezy everywhere" else null,
+            if (!calendarAllowed()) "Calendar (below)" else null)
+        return if (missing.isEmpty()) "✓ On and watching" else "Waiting for: ${missing.joinToString(" and ")}"
+    }
 
     private fun showAccess() {
         // Nothing to unlink until a laptop is linked
+        linkState?.text = Link.status(this)
+        headsState?.text = headsStatus()
+        calendarState?.text = calendarStatus()
         unlinkRow?.visibility = if (Link.paired(this)) View.VISIBLE else View.GONE
         fun words(ok: Boolean) = if (ok) "Allowed" else "Tap to allow"
         handsState.text = if (HandsService.instance != null) "Allowed. Try: open youtube and search for lo-fi"

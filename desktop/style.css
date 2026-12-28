@@ -73,3 +73,5 @@ body{display:flex;flex-direction:column;gap:8px;padding:14px 20px 20px}
 #mic.hearing{background:#FF9FB0;color:#172440;animation:twinkle 1s infinite}
 #qr{display:block;margin:10px auto;border-radius:18px}
 #made{align-self:center;font-size:.8rem;color:var(--muted);text-decoration:underline}
+#pairStatus{font-weight:bold;color:#8CC8F0}
+#badge{font-size:.85rem}

@@ -29,6 +29,9 @@ object Link {
     private fun store(context: Context) = context.getSharedPreferences("laptop", 0)
     fun paired(context: Context) = store(context).contains("key")
     fun forget(context: Context) = store(context).edit().clear().apply()
+    fun status(context: Context) =
+        if (paired(context)) "✓ Linked. Try: volume up on my laptop. Tap to link again."
+        else "Not linked. On your laptop: settings, phone, pair a phone. Then tap here."
 
     // The link key is locked with a key that never leaves this phone's secure storage
     private fun lock(): SecretKey {
@@ -80,11 +83,31 @@ object Link {
     fun onScan(activity: Activity, request: Int, result: Int, data: Intent?, changed: () -> Unit): Boolean {
         val scanned = IntentIntegrator.parseActivityResult(request, result, data) ?: return false
         val code = scanned.contents ?: return true
+        if (!code.startsWith("breezy-pair:")) {
+            tell(activity, "That's a different code", "Scan the one in Breezy on your laptop: settings, phone, pair a phone.")
+            return true
+        }
+        val waiting = AlertDialog.Builder(activity).setTitle("Linking…")
+            .setMessage("Looking for your laptop on this Wi-Fi.").setCancelable(false).show()
         thread {
-            val paired = try { LinkCore.pair(code, Build.MODEL) } catch (e: Exception) { null }
+            var unreachable = false
+            val paired = try {
+                LinkCore.pair(code, Build.MODEL)
+            } catch (e: java.io.IOException) {
+                unreachable = true
+                null
+            } catch (e: Exception) {
+                null
+            }
             main.post {
-                if (paired == null) {
-                    tell(activity, "Couldn't link", "Use a fresh code from Breezy on your laptop, with both on the same Wi-Fi. If Windows asked about the network, allow private networks.")
+                if (!activity.isDestroyed) waiting.dismiss()
+                if (unreachable) {
+                    tell(activity, "Can't reach your laptop", "The code was fine, but nothing answered.\n\n" +
+                        "1. Is this phone on the same Wi-Fi as the laptop, not mobile data?\n" +
+                        "2. On the laptop: Windows Security, Firewall, Allow an app. Tick Breezy Assistant for Private.\n" +
+                        "3. Set that Wi-Fi to Private in Windows network settings.\n\nThen get a new code and try again.")
+                } else if (paired == null) {
+                    tell(activity, "That code didn't work", "Codes work once and last 2 minutes. Press pair a phone on your laptop for a new one.")
                 } else {
                     save(activity, paired.first)
                     changed()

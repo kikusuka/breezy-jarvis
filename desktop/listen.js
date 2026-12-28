@@ -21,13 +21,16 @@ async function listen (button, done) {
     stream.getTracks().forEach(t => t.stop())
     context.close()
     button.classList.remove('hearing')
+    button.textContent = 'mic'
   }
   const finish = async () => {
     close()
     if (!spoke) return done(null, "I didn't hear anything.")
     const all = new Float32Array(chunks.reduce((n, c) => n + c.length, 0))
     chunks.reduce((at, c) => { all.set(c, at); return at + c.length }, 0)
+    button.textContent = 'thinking…'
     const words = await window.breezy.hear(all.subarray(0, 16000 * 15))
+    button.textContent = 'mic'
     done(words, words ? '' : "I couldn't make that out.")
   }
   tap.onaudioprocess = e => {
@@ -45,5 +48,6 @@ async function listen (button, done) {
   listening = finish
   listen.cancel = () => { if (listening) close() }
   button.classList.add('hearing')
+  button.textContent = 'listening…'
 }
 listen.cancel = () => {}

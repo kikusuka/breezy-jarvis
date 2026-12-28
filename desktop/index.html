@@ -9,6 +9,7 @@
 <body class="home">
 <header>
   <div id="stars" aria-label="earlier answers"></div>
+  <span id="badge" class="puff" hidden></span>
   <button id="voice" class="puff" aria-pressed="false">voice off</button><button id="gear" class="puff">settings</button>
 </header>
 <h1 id="hi">HI THERE</h1>
@@ -61,6 +62,7 @@
     </section>
     <section id="phonetab" hidden>
       <p id="phoneState">No phone paired.</p>
+      <p id="pairStatus" role="status"></p>
       <button type="button" class="chip" id="pair">pair a phone</button>
       <img id="qr" alt="pairing code" hidden>
       <p class="muted" id="qrHelp" hidden>On your phone open Breezy, settings, then Link my laptop. Same Wi-Fi. This code works once, for 2 minutes. Don't show it to anyone. If Windows asks, allow private networks only.</p>

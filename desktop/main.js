@@ -11,6 +11,8 @@ const pc = require('./pc')
 const QRCode = require('qrcode')
 const { createLink, addresses } = require('./link')
 const PORT = 47615
+// Old Intel graphics can leave animated things (Breezy, the clouds) unpainted
+app.disableHardwareAcceleration()
 const SITE = 'https://breezy-labs.wispbyte.org'
 
 let window = null
@@ -255,10 +257,10 @@ async function run (command, text) {
       return { text: `${hello} It's ${day}.\nYour laptop: ${await health()}\n${memory().list()}` }
     }
     case 'files': {
-      results = await findFiles(command.words, ['desktop', 'documents', 'downloads'].map(n => app.getPath(n)))
+      results = await findFiles(command.words, ['desktop', 'documents', 'downloads', 'pictures', 'videos', 'music'].map(n => app.getPath(n)))
       return results.length
         ? { text: 'Here is what I found. Click one.', files: results.map(f => f.name) }
-        : { text: `Nothing called ${command.words} on your Desktop, Documents or Downloads.` }
+        : { text: `Nothing called ${command.words} in Desktop, Documents, Downloads, Pictures, Videos or Music.` }
     }
     default: return { text: await chat(text) }
   }
@@ -303,6 +305,7 @@ async function phoneAsked (request) {
 }
 
 const link = createLink({
+  reached: () => window.webContents.send('pair-status', 'A phone reached this laptop. Check the number…'),
   saved: phoneKey,
   handle: phoneAsked,
   approve: async (name, code) => {
@@ -321,7 +324,8 @@ const link = createLink({
   },
   keep: (key, name) => {
     store({ phoneKey: safeStorage.encryptString(key.toString('base64')).toString('base64'), phoneName: name, phoneMayRisk: false })
-    window.webContents.send('notice', `${name} is paired.`)
+    window.webContents.send('notice', `✓ ${name} is paired. Try saying “volume up on my laptop” on it.`)
+    window.webContents.send('paired')
   }
 })
 

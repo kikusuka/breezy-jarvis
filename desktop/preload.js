@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('breezy', {
   phoneStop: () => ipcRenderer.invoke('phone-stop'),
   onPairDone: show => ipcRenderer.on('pair-done', () => show()),
   site: () => ipcRenderer.invoke('site'),
+  onPairStatus: show => ipcRenderer.on('pair-status', (_, text) => show(text)),
+  onPaired: show => ipcRenderer.on('paired', () => show()),
   say: text => ipcRenderer.invoke('say', text),
   prefs: () => ipcRenderer.invoke('prefs'),
   setPrefs: values => ipcRenderer.invoke('set-prefs', values),

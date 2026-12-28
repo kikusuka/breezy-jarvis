@@ -134,3 +134,7 @@ test('phone link: only the paired phone, once, on time, after Allow', async () =
   assert.equal(await ask({ t: 'cmd', box: seal(crypto.randomBytes(32), { id: 'c', time: Date.now() }, 'req') }), null)
   link.server.close()
 })
+
+test('typos in find', () => {
+  assert.equal(parse('find my file nammed breezy.png').words, 'breezy.png')
+})
