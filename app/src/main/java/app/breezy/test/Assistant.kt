@@ -28,8 +28,11 @@ object Assistant {
             Trail.add(result)
             answer(result)
         }
+        // "Make it louder" and friends stand for a full command
+        val followed = FollowUp.resolve(said)
         // Laptop requests go first, so the phone never does them to itself
-        (parse(said) as? Command.Laptop)?.let {
+        ((followed ?: parse(said)) as? Command.Laptop)?.let {
+            FollowUp.remember(it)
             Trail.add("Asking your laptop")
             Link.send(context, it.text) { words ->
                 History.acted(context, "Laptop: ${it.text}")
@@ -39,6 +42,11 @@ object Assistant {
             return
         }
         if (Agent.answer(said, answer)) return
+        if (followed != null) {
+            FollowUp.remember(followed)
+            act(followed)
+            return
+        }
         if (Hands.answer(context, actions, said, used)) return
         actions.answer(said)?.let {
             History.acted(context, "Number choice: $it")
@@ -47,6 +55,7 @@ object Assistant {
             return
         }
         val quick = parse(said)
+        if (quick != Command.Unknown) FollowUp.remember(quick) else FollowUp.clear()
         if (quick is Command.App) {
             Hands.run(context, actions, quick.steps, used)
             return

@@ -19,8 +19,8 @@ android {
         // 34 for this sideloaded test: newer targets change how apps control DND
         targetSdk = 34
         ndk { abiFilters += "arm64-v8a" }
-        versionCode = 36
-        versionName = "0.36"
+        versionCode = 37
+        versionName = "0.37"
     }
     // Two builds of the same app. Standard has no accessibility service, so Play Protect lets it install.
     flavorDimensions += "hands"

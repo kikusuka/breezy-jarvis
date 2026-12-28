@@ -413,6 +413,11 @@ class MainActivity : Activity() {
             addView(row("Hey Breezy in this app", detail("I listen while I'm open"), wakeSwitch))
             addView(row("Hey Breezy everywhere", detail("Home screen and other apps too"), homeSwitch))
             addView(row("Only my voice", voiceState) { myVoice() })
+            val heads = Switch(this@MainActivity).apply {
+                isChecked = HeadsUp.on(this@MainActivity)
+                setOnCheckedChangeListener { _, on -> HeadsUp.set(this@MainActivity, on) }
+            }
+            addView(row("Heads-ups", detail("I speak up before calendar events and when the battery is low. Needs Calendar allowed and Hey Breezy everywhere on."), heads))
             addView(row("Offline hearing", earsState) { ears() })
             if (Link.supported) {
                 addView(heading("my laptop"))

@@ -60,16 +60,28 @@ object Cloud {
         }.start()
     }
 
+    // The last few things said to your AI, kept in memory only and forgotten after ten quiet minutes.
+    // Only AI conversation goes in here, never your briefing, contacts or calendar replies.
+    private val recent = mutableListOf<Pair<String, String>>()
+    private var lastTalk = 0L
+
     fun ask(context: Context, said: String, done: (Decision) -> Unit) {
         val address = url(context) + "/chat/completions"
         val name = model(context)
         val secret = key(context)
         val main = Handler(Looper.getMainLooper())
+        if (System.currentTimeMillis() - lastTalk > 10 * 60 * 1000) recent.clear()
+        val before = recent.toList()
         Thread {
             val decision = try {
-                val body = JSONObject().put("model", name).put("messages", JSONArray()
-                    .put(JSONObject().put("role", "system").put("content", Brain.instructions))
-                    .put(JSONObject().put("role", "user").put("content", said)))
+                fun message(role: String, text: String) = JSONObject().put("role", role).put("content", text)
+                val messages = JSONArray().put(message("system", Brain.instructions))
+                for ((asked, answered) in before) {
+                    messages.put(message("user", asked))
+                    messages.put(message("assistant", JSONObject().put("action", "none").put("say", answered).toString()))
+                }
+                messages.put(message("user", said))
+                val body = JSONObject().put("model", name).put("messages", messages)
                 val link = URL(address).openConnection() as HttpURLConnection
                 link.instanceFollowRedirects = false // never send the key anywhere else
                 link.connectTimeout = 10000
@@ -88,7 +100,14 @@ object Cloud {
             } catch (e: Exception) {
                 Decision.Say("I couldn't reach your AI service.")
             }
-            main.post { done(decision) }
+            main.post {
+                if (decision is Decision.Say && !tooSecret(said)) {
+                    recent.add(said to decision.text)
+                    while (recent.size > 4) recent.removeAt(0)
+                    lastTalk = System.currentTimeMillis()
+                }
+                done(decision)
+            }
         }.start()
     }
 }

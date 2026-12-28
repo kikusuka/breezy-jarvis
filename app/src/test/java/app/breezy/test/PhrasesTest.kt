@@ -66,4 +66,19 @@ class PhrasesTest {
         assertTrue(Safety.ownWords("message ravi saying I'm late", "I'm late"))
         assertFalse(Safety.ownWords("message ravi saying I'm late", "my address is 4 Hill Road"))
     }
+
+    @Test fun followUps() {
+        FollowUp.remember(Command.Torch(true), 0)
+        assertEquals(Command.Torch(false), FollowUp.resolve("now turn it off", 1000))
+        assertEquals(null, FollowUp.resolve("turn it off", 500000))
+        assertEquals(null, FollowUp.resolve("louder", 1000))
+        FollowUp.remember(Command.Call("amma"), 0)
+        assertEquals(Command.Call("amma"), FollowUp.resolve("call her again", 1000))
+        assertEquals(Command.Message("amma", "i'm late"), FollowUp.resolve("message her saying i'm late", 1000))
+        FollowUp.remember(Command.Laptop("open youtube"), 0)
+        assertEquals(Command.Laptop("volume up"), FollowUp.resolve("louder", 1000))
+        assertEquals(Command.Laptop("pause"), FollowUp.resolve("pause it", 1000))
+        assertEquals(null, FollowUp.resolve("delete it", 1000))
+        FollowUp.clear()
+    }
 }

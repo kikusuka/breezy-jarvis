@@ -35,6 +35,24 @@ class WakeService : Service() {
     private var screenOn = true
     private val resumeLater = Runnable { resume() }
 
+    private val watch = object : Runnable {
+        override fun run() {
+            try {
+                HeadsUp.check(this@WakeService) { words ->
+                    if (!barShown && !appVisible) {
+                        // don't hear ourselves
+                        pause()
+                        voice?.speak(words)
+                        main.postDelayed(resumeLater, 6000)
+                    }
+                }
+            } catch (e: Exception) {
+                // a calendar that can't be read is not worth stopping the wake word for
+            }
+            main.postDelayed(this, 60000)
+        }
+    }
+
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             screenOn = intent.action == Intent.ACTION_SCREEN_ON
@@ -86,6 +104,8 @@ class WakeService : Service() {
             return START_NOT_STICKY
         }
         resume()
+        main.removeCallbacks(watch)
+        main.postDelayed(watch, 5000)
         // Android does not let a mic service restart itself from the background
         return START_NOT_STICKY
     }
@@ -157,6 +177,7 @@ class WakeService : Service() {
     override fun onDestroy() {
         instance = null
         unregisterReceiver(screen)
+        main.removeCallbacks(watch)
         bar.close()
         pause()
         voice?.shutdown()
