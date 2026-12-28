@@ -28,6 +28,16 @@ object Assistant {
             Trail.add(result)
             answer(result)
         }
+        // Laptop requests go first, so the phone never does them to itself
+        (parse(said) as? Command.Laptop)?.let {
+            Trail.add("Asking your laptop")
+            Link.send(context, it.text) { words ->
+                History.acted(context, "Laptop: ${it.text}")
+                Trail.add(words)
+                answer(words)
+            }
+            return
+        }
         if (Agent.answer(said, answer)) return
         if (Hands.answer(context, actions, said, used)) return
         actions.answer(said)?.let {

@@ -19,8 +19,8 @@ android {
         // 34 for this sideloaded test: newer targets change how apps control DND
         targetSdk = 34
         ndk { abiFilters += "arm64-v8a" }
-        versionCode = 35
-        versionName = "0.35"
+        versionCode = 36
+        versionName = "0.36"
     }
     // Two builds of the same app. Standard has no accessibility service, so Play Protect lets it install.
     flavorDimensions += "hands"
@@ -49,4 +49,7 @@ dependencies {
     implementation(files("libs/sherpa-onnx.aar"))
     implementation("com.google.mediapipe:tasks-genai:0.10.24")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
+    // QR scanning (Apache 2.0), only in the normal app
+    "standardImplementation"("com.journeyapps:zxing-android-embedded:4.3.0")
 }

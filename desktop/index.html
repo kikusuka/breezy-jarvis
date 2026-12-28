@@ -2,7 +2,7 @@
 <html data-sky="evening">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:">
 <title>Breezy Assistant</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -23,6 +23,7 @@
   <main id="chat" aria-live="polite" hidden></main>
   <img id="wisp" src="images/wisp.png" alt="Breezy. Click to go back to the start.">
 </div>
+<button type="button" id="made">made by Breezy Labs</button>
 <form id="ask"><input id="box" autocomplete="off" placeholder="tell breezy..." autofocus><button type="button" id="mic" class="puff" aria-label="talk to Breezy">mic</button><button class="send">go</button></form>
 <dialog id="settings">
   <form method="dialog" id="keys">
@@ -32,6 +33,7 @@
       <button type="button" role="tab" data-tab="voicetab" aria-selected="false">look and voice</button>
       <button type="button" role="tab" data-tab="laptop" aria-selected="false">laptop</button>
       <button type="button" role="tab" data-tab="ai" aria-selected="false">AI key</button>
+      <button type="button" role="tab" data-tab="phonetab" aria-selected="false">phone</button>
     </div>
     <section id="you">
       <label>your name<input id="name" maxlength="30"></label>
@@ -56,6 +58,14 @@
       <label>model name<input id="model"></label>
     </details>
     <p class="muted">The key is stored encrypted on this laptop. What you chat about is sent to that service.</p>
+    </section>
+    <section id="phonetab" hidden>
+      <p id="phoneState">No phone paired.</p>
+      <button type="button" class="chip" id="pair">pair a phone</button>
+      <img id="qr" alt="pairing code" hidden>
+      <p class="muted" id="qrHelp" hidden>On your phone open Breezy, settings, then Link my laptop. Same Wi-Fi. This code works once, for 2 minutes. Don't show it to anyone. If Windows asks, allow private networks only.</p>
+      <label class="check"><input type="checkbox" id="risk"> let my phone delete, move files, close apps and shut down</label>
+      <button type="button" class="chip" id="forget">forget this phone</button>
     </section>
     <p id="problem" role="alert"></p>
     <div class="foot"><button class="chip" type="button" id="cancel">close</button><button class="send" value="save">save</button></div>

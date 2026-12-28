@@ -168,3 +168,31 @@ $('keys').addEventListener('submit', async e => {
 
 window.breezy.onNotice(text => { cloud('', element('p', text)); star('', text) })
 window.breezy.onSummoned(() => $('box').focus())
+
+async function showPhone () {
+  const phone = await window.breezy.phone()
+  $('phoneState').textContent = phone.name ? 'Paired with ' + phone.name + '.' : 'No phone paired.'
+  $('risk').checked = phone.mayRisk
+  $('risk').disabled = !phone.name
+  $('forget').hidden = !phone.name
+}
+function hideQr () {
+  clearTimeout(hideQr.timer)
+  $('qr').hidden = $('qrHelp').hidden = true
+  $('qr').removeAttribute('src')
+}
+$('gear').addEventListener('click', showPhone)
+$('pair').addEventListener('click', async () => {
+  hideQr()
+  const result = await window.breezy.phonePair()
+  $('problem').textContent = result.problem || ''
+  if (result.problem) return
+  $('qr').src = result.image
+  $('qr').hidden = $('qrHelp').hidden = false
+  hideQr.timer = setTimeout(hideQr, 120000)
+})
+$('risk').addEventListener('change', () => window.breezy.phoneRisk($('risk').checked))
+$('forget').addEventListener('click', async () => { await window.breezy.phoneForget(); hideQr(); showPhone() })
+$('settings').addEventListener('close', () => { hideQr(); window.breezy.phoneStop() })
+window.breezy.onPairDone(() => { if ($('settings').open) $('settings').close() })
+$('made').addEventListener('click', () => window.breezy.site())

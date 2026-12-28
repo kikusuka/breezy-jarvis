@@ -95,3 +95,42 @@ test('laptop controls', () => {
   assert.deepEqual(programs(list, 'explorer'), [])
   assert.deepEqual(programs(list, 'e'), [])
 })
+
+test('phone link: only the paired phone, once, on time, after Allow', async () => {
+  const crypto = require('crypto')
+  const net = require('net')
+  const { createLink, seal, open, local } = require('../link')
+  assert.ok(local('192.168.1.5') && local('::ffff:10.0.0.2'))
+  assert.ok(!local('8.8.8.8') && !local('172.40.0.1'))
+  let key = null
+  let allow = false
+  let code = ''
+  const link = createLink({ saved: () => key, approve: async (n, c) => { code = c; return allow }, keep: k => { key = k }, handle: async r => ({ text: r.text }) })
+  await new Promise(done => link.server.listen(0, '127.0.0.1', done))
+  const ask = message => new Promise(done => {
+    let text = ''
+    const socket = net.connect(link.server.address().port, '127.0.0.1', () => socket.write(JSON.stringify(message) + '\n'))
+    socket.on('data', d => { text += d }).on('error', () => {}).on('close', () => done(text ? JSON.parse(text) : null))
+  })
+  const phone = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
+  const pub = phone.publicKey.export({ type: 'spki', format: 'der' }).toString('base64')
+  const hello = secret => ({ t: 'pair', pub, box: seal(secret, { name: 'test' }, 'pair' + pub) })
+  assert.equal(await ask(hello(crypto.randomBytes(32))), null) // no QR on screen
+  let secret = Buffer.from(link.startPairing(), 'base64url')
+  assert.equal(await ask(hello(crypto.randomBytes(32))), null) // wrong QR
+  assert.ok(await ask(hello(secret)))
+  await new Promise(done => setTimeout(done, 20))
+  assert.equal(key, null) // not allowed at the laptop, so nothing is trusted
+  assert.equal(await ask(hello(secret)), null) // a QR works once
+  allow = true
+  secret = Buffer.from(link.startPairing(), 'base64url')
+  assert.ok(await ask(hello(secret)))
+  await new Promise(done => setTimeout(done, 20))
+  assert.match(code, /^\d{6}$/)
+  const command = { t: 'cmd', box: seal(key, { id: 'a', time: Date.now(), text: 'hi' }, 'req') }
+  assert.equal(open(key, (await ask(command)).box, 'res').text, 'hi')
+  assert.equal(await ask(command), null) // replay
+  assert.equal(await ask({ t: 'cmd', box: seal(key, { id: 'b', time: Date.now() - 600000 }, 'req') }), null)
+  assert.equal(await ask({ t: 'cmd', box: seal(crypto.randomBytes(32), { id: 'c', time: Date.now() }, 'req') }), null)
+  link.server.close()
+})

@@ -414,6 +414,16 @@ class MainActivity : Activity() {
             addView(row("Hey Breezy everywhere", detail("Home screen and other apps too"), homeSwitch))
             addView(row("Only my voice", voiceState) { myVoice() })
             addView(row("Offline hearing", earsState) { ears() })
+            if (Link.supported) {
+                addView(heading("my laptop"))
+                addView(row("Link my laptop", detail("Scan the code in Breezy on your laptop. Then say: volume up on my laptop.")) {
+                    Link.scan(this@MainActivity)
+                })
+                addView(row("Unlink", detail("Forget the laptop on this phone")) {
+                    Link.forget(this@MainActivity)
+                    android.widget.Toast.makeText(this@MainActivity, "Unlinked. Also press forget on the laptop.", android.widget.Toast.LENGTH_LONG).show()
+                })
+            }
             addView(heading("how I think"))
             addView(row("On-phone brain", brainState) { brain() })
             addView(row("Your own AI key", cloudState) { cloudDialog() })
@@ -462,6 +472,7 @@ class MainActivity : Activity() {
                 recreate()
             })
             addView(heading("about"))
+            addView(row("Made by Breezy Labs", detail("breezy-labs.wispbyte.org")) { website() })
             addView(row("Set me up again", detail("The welcome steps")) {
                 showSettings(false)
                 welcome()
@@ -530,6 +541,17 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun said(words: String) {
+        say(words, false)
+        voice?.speak(words)
+    }
+
+    private fun website() = startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://breezy-labs.wispbyte.org")))
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (!Link.onScan(this, requestCode, resultCode, data) { showState() }) super.onActivityResult(requestCode, resultCode, data)
+    }
+
     private fun handle(said: String, done: (String) -> Unit = {}) {
         say(said, true)
         mood(FaceView.Mood.THINKING)
@@ -538,6 +560,7 @@ class MainActivity : Activity() {
             mood(null)
             voice?.speak(reply)
             done(reply)
+            Link.askPending(this) { said(it) }
         }
     }
 
@@ -567,6 +590,7 @@ class MainActivity : Activity() {
                 brain()
             }
             step("All done", "Try saying: good morning") { closePage() }
+            addView(label("made by Breezy Labs", 13f, Style.MUTED).apply { setPadding(dp(6), dp(16), dp(6), 0) })
         }
     }
 
@@ -741,6 +765,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        face.post { Link.askPending(this) { said(it) } }
         // The sky may have moved on while Breezy was away
         if (Style.now(this) != Style.phase) recreate()
         greeting.text = userName()?.let { "HI ${it.uppercase()}" } ?: "HI THERE"

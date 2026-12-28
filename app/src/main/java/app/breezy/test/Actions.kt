@@ -72,6 +72,7 @@ class Actions(private val context: Context, private val askPhoneAccess: () -> Un
             is Command.Message -> message(command.name, command.text)
             is Command.Event -> event(command)
             is Command.App -> "Ask me that directly and I'll do it."
+            is Command.Laptop -> "Ask me that directly and I'll do it."
             Command.Unknown -> "I don't know that one yet."
         }
     } catch (e: Exception) {

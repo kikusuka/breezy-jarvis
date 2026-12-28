@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, safeStorage, Menu, Tray, Notification, globalShortcut, nativeImage, net, screen, desktopCapturer, session } = require('electron')
+const { app, BrowserWindow, ipcMain, shell, safeStorage, Menu, Tray, Notification, globalShortcut, nativeImage, net, screen, desktopCapturer, session, dialog } = require('electron')
 const fs = require('fs')
 const path = require('path')
 const { execFile } = require('child_process')
@@ -8,6 +8,10 @@ const tidy = require('./tidy')
 const { connect, spares } = require('./keys')
 require('./speak')
 const pc = require('./pc')
+const QRCode = require('qrcode')
+const { createLink, addresses } = require('./link')
+const PORT = 47615
+const SITE = 'https://breezy-labs.wispbyte.org'
 
 let window = null
 let pop = null
@@ -151,7 +155,9 @@ const ask = (kind, items, text, lines) => {
   return { text, list: lines, confirm: waiting.id }
 }
 
-ipcMain.handle('confirm', async (_, id, yes) => {
+ipcMain.handle('confirm', (_, id, yes) => confirmJob(id, yes))
+
+async function confirmJob (id, yes) {
   const job = waiting
   if (!job || job.id !== id) return { text: 'That request is no longer waiting.' }
   waiting = null
@@ -175,7 +181,7 @@ ipcMain.handle('confirm', async (_, id, yes) => {
     try { await shell.trashItem(file.path); gone++ } catch {}
   }
   return { text: `I moved ${gone} of ${job.items.length} files to the Recycle Bin. You can restore them from there.` }
-})
+}
 
 async function control ({ action, level, name, folder }) {
   if (action === 'folder') { await shell.openPath(app.getPath(folder)); return { text: `Opening ${folder}.` } }
@@ -211,6 +217,9 @@ async function control ({ action, level, name, folder }) {
 }
 
 async function run (command, text) {
+  if (fromPhone && risky(command) && !load().phoneMayRisk) {
+    return { text: 'Deleting, moving files, closing apps and shutting down are off for your phone. You can allow them in Breezy on the laptop.' }
+  }
   switch (command.type) {
     case 'say': return { text: command.say }
     case 'url': await shell.openExternal(command.url); return { text: command.say }
@@ -257,7 +266,7 @@ async function run (command, text) {
 
 const aiMay = ['app', 'url', 'timer', 'files', 'organise', 'trash', 'undo', 'health', 'pc']
 
-ipcMain.handle('say', async (_, said) => {
+async function answer (said) {
   const text = String(said).slice(0, 2000)
   waiting = null
   const reply = await run(parse(text), text)
@@ -265,7 +274,84 @@ ipcMain.handle('say', async (_, said) => {
   if (!wanted) return reply
   const command = parse(wanted[1].slice(0, 200))
   return aiMay.includes(command.type) ? run(command, '') : { text: "I can't do that one yet." }
+}
+ipcMain.handle('say', (_, said) => answer(said))
+
+// ---- the paired phone ----
+const phoneKey = () => {
+  const s = load()
+  try { return s.phoneKey ? Buffer.from(safeStorage.decryptString(Buffer.from(s.phoneKey, 'base64')), 'base64') : null } catch { return null }
+}
+
+// Things that can lose work need their own switch, which only the laptop can flip
+const risky = c => c && ['trash', 'organise', 'undo'].includes(c.type) || (c?.type === 'pc' && ['close', 'shutdown', 'restart'].includes(c.action))
+let fromPhone = false
+
+async function phoneAsked (request) {
+  if (request.kind === 'confirm') {
+    if (!load().phoneMayRisk) return { text: 'Turn that on in Breezy on your laptop first.' }
+    return confirmJob(request.confirm, request.yes === true)
+  }
+  const said = String(request.text || '').slice(0, 500)
+  new Notification({ title: 'Breezy: your phone asked', body: said.slice(0, 120) }).show()
+  fromPhone = true
+  try {
+    const reply = await answer(said)
+    window.webContents.send('notice', `From your phone: “${said}”\n${reply.text}`)
+    return { text: reply.text, list: (reply.list || reply.files || []).slice(0, 40), confirm: reply.confirm }
+  } finally { fromPhone = false }
+}
+
+const link = createLink({
+  saved: phoneKey,
+  handle: phoneAsked,
+  approve: async (name, code) => {
+    summon()
+    window.webContents.send('pair-done')
+    const { response } = await dialog.showMessageBox(window, {
+      type: 'warning',
+      title: 'Allow this phone?',
+      message: `Let “${name}” control this laptop?`,
+      detail: `Your phone should be showing the number ${code}.\n\nOnly press Allow if it matches and this is your own phone.`,
+      buttons: ['Cancel', 'Allow'],
+      defaultId: 0,
+      cancelId: 0
+    })
+    return response === 1
+  },
+  keep: (key, name) => {
+    store({ phoneKey: safeStorage.encryptString(key.toString('base64')).toString('base64'), phoneName: name, phoneMayRisk: false })
+    window.webContents.send('notice', `${name} is paired.`)
+  }
 })
+
+let listening = false
+function listenForPhone () {
+  if (listening) return Promise.resolve(true)
+  return new Promise(done => {
+    link.server.once('error', () => done(false))
+    link.server.listen(PORT, '0.0.0.0', () => { listening = true; done(true) })
+  })
+}
+
+ipcMain.handle('phone', () => ({ name: phoneKey() ? load().phoneName : '', mayRisk: !!load().phoneMayRisk }))
+ipcMain.handle('phone-risk', (_, on) => store({ phoneMayRisk: on === true }))
+ipcMain.handle('phone-forget', () => {
+  store({ phoneKey: null, phoneName: '', phoneMayRisk: false })
+  link.cancelPairing()
+  link.server.close()
+  listening = false
+})
+ipcMain.handle('phone-pair', async () => {
+  if (!safeStorage.isEncryptionAvailable()) return { problem: "This computer can't store the phone's key safely." }
+  const where = addresses()
+  if (!where.length) return { problem: 'Connect this laptop to your Wi-Fi first.' }
+  if (!await listenForPhone()) return { problem: "I couldn't open the connection. Close other copies of Breezy." }
+  const code = `breezy-pair:1:${where.slice(0, 4).join(',')}:${PORT}:${link.startPairing()}`
+  return { image: await QRCode.toDataURL(code, { margin: 2, width: 260 }) }
+})
+ipcMain.handle('phone-stop', () => link.cancelPairing())
+ipcMain.handle('site', () => shell.openExternal(SITE))
 
 ipcMain.handle('open-result', async (_, index, name) => {
   const file = results[index]
@@ -372,6 +458,7 @@ app.whenReady().then(() => {
   tray.on('click', summon)
   makePop()
   useShortcut(prefs().shortcut)
+  if (phoneKey()) listenForPhone()
 })
 
 app.on('before-quit', () => { quitting = true })

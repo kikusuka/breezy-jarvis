@@ -51,7 +51,7 @@ jobs:
           mkdir -p app/src/main/assets/vad
           curl -sSfL -o app/src/main/assets/vad/silero_vad.onnx $base/asr-models/silero_vad.onnx
       - name: Check that Breezy still understands the test phrases
-        run: gradle :app:testFullDebugUnitTest
+        run: gradle :app:testFullDebugUnitTest :app:testStandardDebugUnitTest
       - run: gradle :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:

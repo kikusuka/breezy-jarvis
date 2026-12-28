@@ -30,6 +30,8 @@ sealed interface Command {
     data class Message(val name: String, val text: String) : Command
     /** weekday: 1 Sunday to 7 Saturday. daysAhead is used when no weekday was named. */
     data class Event(val title: String, val weekday: Int?, val daysAhead: Int, val hour: Int?, val minute: Int) : Command
+    /** Something for the paired laptop, in your own words. */
+    data class Laptop(val text: String) : Command
     object Unknown : Command
 }
 
@@ -50,6 +52,19 @@ private val briefing = Regex(
 private val paying = Regex("payment mode|(?:i )?(?:want|need) to pay|turn off app control")
 private val foundPhone = Regex("(?:i )?found (?:it|you|my (?:phone|mobile))|stop ringing")
 
+private const val laptopWord = "(?:laptop|pc|computer)"
+
+private fun forLaptop(asked: String): String? {
+    Regex("^(.+?) (?:on|in) (?:my |the )?$laptopWord$").find(asked)?.let { return it.groupValues[1] }
+    Regex("^(?:on (?:my |the )?$laptopWord[,:]? |$laptopWord[,:] )(.+)$").find(asked)?.let { return it.groupValues[1] }
+    if (Regex("^how(?:'s| is) my $laptopWord(?: doing)?$").matches(asked)) return "how is my laptop"
+    Regex("^(shut ?down|restart|lock) (?:my |the )?$laptopWord$").find(asked)?.let {
+        return if (it.groupValues[1].startsWith("shut")) "shut down" else it.groupValues[1]
+    }
+    if (Regex("^turn off (?:my |the )?$laptopWord$").matches(asked)) return "shut down"
+    return null
+}
+
 fun parse(input: String): Command {
     val asked = input.lowercase().replace('’', '\'').trim().trimEnd('.', '!', '?')
         .replaceFirst(wake, "").replaceFirst(polite, "").trim()
@@ -57,6 +72,7 @@ fun parse(input: String): Command {
     if (briefing.matches(asked)) return Command.Briefing
     if (paying.matches(asked)) return Command.PaymentMode
     if (foundPhone.matches(asked)) return Command.FoundPhone
+    forLaptop(asked)?.let { return Command.Laptop(it) }
     if (healthQuestion.containsMatchIn(input)) return Command.PhoneHealth
     parseMemory(input)?.let { return it }
     val heard = input.lowercase().replace('’', '\'')
