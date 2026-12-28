@@ -22,6 +22,20 @@ function parse (input) {
   }
   if ((m = t.match(/^(?:find|search for|where is|where's) (?:my |the |a )?(?:file (?:called |named )?)?(.+?) file$/i)) ||
       (m = t.match(/^find (?:my |the |a )?file (?:called |named )?(.+)$/i))) return { type: 'files', words: m[1] }
+  const pc = (action, extra) => ({ type: 'pc', action, ...extra })
+  if (/^(volume up|louder|turn (it|the volume) up|increase (the )?volume)$/i.test(t)) return pc('louder')
+  if (/^(volume down|quieter|turn (it|the volume) down|(lower|decrease) (the )?volume)$/i.test(t)) return pc('quieter')
+  if (/^(un)?mute( it| the (volume|sound))?$/i.test(t)) return pc('mute')
+  if (/^(pause|resume|play|stop)( the| my)?( music| video| song)?$/i.test(t)) return pc('pause')
+  if (/^(next|skip)( song| track| video)?$/i.test(t)) return pc('next')
+  if (/^previous( song| track| video)?$/i.test(t)) return pc('previous')
+  if ((m = t.match(/^(?:set )?(?:the )?brightness (?:to )?(\d{1,3}) ?%?$/i))) return pc('brightness', { level: Number(m[1]) })
+  if (/^(take (a )?)?screenshot$/i.test(t)) return pc('screenshot')
+  if (/^lock( (my|the))?( (laptop|pc|computer|screen))?$/i.test(t)) return pc('lock')
+  if (/^(shut ?down|turn off|restart|reboot)( (my|the))?( (laptop|pc|computer))?$/i.test(t)) return pc(/^re/i.test(t) ? 'restart' : 'shutdown')
+  if (/^cancel( the)? (shut ?down|restart)$/i.test(t)) return pc('cancel')
+  if ((m = t.match(/^(?:close|quit|exit) (?:the )?(.+?)(?: app)?$/i))) return pc('close', { name: m[1] })
+  if ((m = t.match(/^open (?:my |the )?(desktop|downloads|documents|pictures|music|videos)(?: folder)?$/i))) return pc('folder', { folder: m[1].toLowerCase() })
   if ((m = t.match(/^(?:organi[sz]e|tidy(?: up)?|clean up|sort(?: out)?)(?: my| the)? ?(desktop|downloads|documents|files)?(?: folder| files)?$/i))) {
     const where = (m[1] || '').toLowerCase()
     return { type: 'organise', folder: !where || where === 'files' ? 'downloads' : where }

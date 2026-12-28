@@ -78,3 +78,20 @@ test('spare models', () => {
   const { whose, others } = require('../keys')
   assert.deepEqual(others(whose('AIzaX'), ['models/gemini-3.0-flash', 'models/gemini-2.5-flash', 'models/gemini-2.5-flash-lite', 'models/embed'], 'gemini-3.0-flash'), ['gemini-2.5-flash', 'gemini-2.5-flash-lite'])
 })
+
+test('laptop controls', () => {
+  assert.equal(parse('hey breezy volume up').action, 'louder')
+  assert.equal(parse('pause the music').action, 'pause')
+  assert.equal(parse('play lo-fi').type, 'url')
+  assert.equal(parse('set brightness to 40%').level, 40)
+  assert.equal(parse('lock my laptop').action, 'lock')
+  assert.equal(parse('turn off my laptop').action, 'shutdown')
+  assert.equal(parse('close chrome').name, 'chrome')
+  assert.equal(parse('open downloads').action, 'folder')
+  assert.equal(parse('open notepad').type, 'app')
+  const { programs } = require('../pc')
+  const list = '"chrome.exe","1"\n"svchost.exe","2"\n"explorer.exe","3"'
+  assert.deepEqual(programs(list, 'chrome'), ['chrome'])
+  assert.deepEqual(programs(list, 'explorer'), [])
+  assert.deepEqual(programs(list, 'e'), [])
+})

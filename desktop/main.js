@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, safeStorage, Menu, Tray, Notification, globalShortcut, nativeImage, net, screen } = require('electron')
+const { app, BrowserWindow, ipcMain, shell, safeStorage, Menu, Tray, Notification, globalShortcut, nativeImage, net, screen, desktopCapturer } = require('electron')
 const fs = require('fs')
 const path = require('path')
 const { execFile } = require('child_process')
@@ -7,6 +7,7 @@ const { findFiles, health, Memory, safeToOpen } = require('./skills')
 const tidy = require('./tidy')
 const { connect, spares } = require('./keys')
 require('./speak')
+const pc = require('./pc')
 
 let window = null
 let pop = null
@@ -63,7 +64,7 @@ const history = []
 const instructions = 'You are Breezy, a calm, warm assistant on a laptop. Answer briefly. ' +
   'If the person wants something done on the laptop, reply with only one line starting "DO: " followed by one of: ' +
   'open <app or site>; play <song or video>; search for <words>; find my file <name>; organise <desktop|downloads|documents>; ' +
-  'delete <words in the file names>; undo; set a timer for <n> <seconds|minutes|hours>; how is my laptop. ' +
+  'delete <words in the file names>; undo; volume up; volume down; mute; pause; next song; set brightness <number>; screenshot; lock; shut down; restart; close <app>; open <downloads|documents|pictures>; set a timer for <n> <seconds|minutes|hours>; how is my laptop. ' +
   'Otherwise just answer. You cannot do anything else on the computer, so never claim that you did.'
 
 // Built-in Windows programs that have no Start menu shortcut to find
@@ -158,6 +159,16 @@ ipcMain.handle('confirm', async (_, id, yes) => {
     lastTidy = tidy.move(job.items)
     return { text: `Done, I moved ${lastTidy.length} of ${job.items.length} files. Say "undo" to put them back.` }
   }
+  if (job.kind === 'close' || job.kind === 'power') {
+    try {
+      if (job.kind === 'power') {
+        await pc.shutdown(job.items[0] === 'restart')
+        return { text: 'Okay, in one minute. Say "cancel shutdown" to stop it.' }
+      }
+      for (const name of job.items) await pc.close(name)
+      return { text: `I asked ${job.items.join(', ')} to close. If something is unsaved, it will ask you.` }
+    } catch { return { text: "Windows didn't let me do that." } }
+  }
   let gone = 0
   for (const file of job.items) {
     try { await shell.trashItem(file.path); gone++ } catch {}
@@ -165,12 +176,46 @@ ipcMain.handle('confirm', async (_, id, yes) => {
   return { text: `I moved ${gone} of ${job.items.length} files to the Recycle Bin. You can restore them from there.` }
 })
 
+async function control ({ action, level, name, folder }) {
+  if (action === 'folder') { await shell.openPath(app.getPath(folder)); return { text: `Opening ${folder}.` } }
+  if (action === 'screenshot') {
+    const showing = [window, pop].filter(w => w.isVisible())
+    showing.forEach(w => w.hide())
+    await new Promise(done => setTimeout(done, 400))
+    const { size, scaleFactor, id } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+    const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: size.width * scaleFactor, height: size.height * scaleFactor } })
+    const shot = sources.find(s => s.display_id === String(id)) || sources[0]
+    showing.forEach(w => w.show())
+    const file = path.join(app.getPath('pictures'), `Breezy screenshot ${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.png`)
+    fs.writeFileSync(file, shot.thumbnail.toPNG())
+    shell.showItemInFolder(file)
+    return { text: 'Saved a screenshot in your Pictures.' }
+  }
+  if (process.platform !== 'win32') return { text: 'I can only do that on Windows.' }
+  try {
+    if (action === 'close') {
+      const found = pc.programs(await pc.running(), name)
+      if (!found.length) return { text: `I don't see ${name} running.` }
+      return ask('close', found, `Close ${found.join(', ')}?`, found)
+    }
+    if (action === 'shutdown' || action === 'restart') return ask('power', [action], `Should I ${action === 'restart' ? 'restart' : 'shut down'} your laptop?`, ['Save your work first.'])
+    if (action === 'lock') await pc.lock()
+    else if (action === 'brightness') await pc.brightness(level)
+    else if (action === 'cancel') await pc.cancelShutdown()
+    else await pc.media(action)
+    return { text: action === 'cancel' ? 'Cancelled.' : 'Done.' }
+  } catch {
+    return { text: action === 'brightness' ? "This screen doesn't let me change its brightness." : action === 'cancel' ? 'There was nothing to cancel.' : "Windows didn't let me do that." }
+  }
+}
+
 async function run (command, text) {
   switch (command.type) {
     case 'say': return { text: command.say }
     case 'url': await shell.openExternal(command.url); return { text: command.say }
     case 'app': return { text: await openApp(command) }
     case 'timer': return { text: remindLater(command) }
+    case 'pc': return control(command)
     case 'organise': {
       const moves = tidy.plan(app.getPath(command.folder))
       if (!moves.length) return { text: `Your ${command.folder} is already tidy.` }
@@ -209,7 +254,7 @@ async function run (command, text) {
   }
 }
 
-const aiMay = ['app', 'url', 'timer', 'files', 'organise', 'trash', 'undo', 'health']
+const aiMay = ['app', 'url', 'timer', 'files', 'organise', 'trash', 'undo', 'health', 'pc']
 
 ipcMain.handle('say', async (_, said) => {
   const text = String(said).slice(0, 2000)
