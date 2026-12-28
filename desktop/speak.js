@@ -13,13 +13,21 @@ function start () {
   worker.on('exit', () => { worker = null; waiting.forEach(done => done(null)); waiting.clear() })
 }
 
+const ask = message => new Promise(done => {
+  if (!worker) start()
+  const id = ++count
+  waiting.set(id, done)
+  worker.postMessage({ ...message, id, folder: folder() })
+})
+
+// Sound from the mic is turned into words here, on this laptop. It is never saved or sent anywhere.
+ipcMain.handle('hear', async (_, samples) => {
+  if (!(samples instanceof Float32Array) || samples.length > 16000 * 15 || !fs.existsSync(path.join(folder(), 'ears-encoder.onnx'))) return null
+  return (await ask({ samples }))?.heard ?? null
+})
+
 // null means "no voice here", and the window falls back to a Windows voice
 ipcMain.handle('speak', (_, text, speed) => {
   if (!fs.existsSync(path.join(folder(), 'voice.onnx'))) return null
-  if (!worker) start()
-  return new Promise(done => {
-    const id = ++count
-    waiting.set(id, done)
-    worker.postMessage({ id, text: String(text).slice(0, 400), speed: speed >= 0.6 && speed <= 1.6 ? speed : 1, folder: folder() })
-  })
+  return ask({ text: String(text).slice(0, 400), speed: speed >= 0.6 && speed <= 1.6 ? speed : 1 })
 })

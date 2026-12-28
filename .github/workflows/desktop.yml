@@ -26,6 +26,11 @@ jobs:
           cp $name/en_GB-jenny_dioco-medium.onnx voice/voice.onnx
           cp -r $name/tokens.txt $name/espeak-ng-data voice/
           cp $name/MODEL_CARD voice/ || true
+          ears=sherpa-onnx-whisper-tiny.en
+          curl -sSfL $base/asr-models/$ears.tar.bz2 | tar xj
+          cp $ears/tiny.en-encoder.int8.onnx voice/ears-encoder.onnx
+          cp $ears/tiny.en-decoder.int8.onnx voice/ears-decoder.onnx
+          cp $ears/tiny.en-tokens.txt voice/ears-tokens.txt
       - name: Check the voice speaks on Windows
         run: node voice-check.js
       - name: Check the laptop controls on Windows

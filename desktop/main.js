@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, safeStorage, Menu, Tray, Notification, globalShortcut, nativeImage, net, screen, desktopCapturer } = require('electron')
+const { app, BrowserWindow, ipcMain, shell, safeStorage, Menu, Tray, Notification, globalShortcut, nativeImage, net, screen, desktopCapturer, session } = require('electron')
 const fs = require('fs')
 const path = require('path')
 const { execFile } = require('child_process')
@@ -32,6 +32,7 @@ function makePop () {
   pop.webContents.on('will-navigate', e => e.preventDefault())
   pop.loadFile(path.join(__dirname, 'pop.html'))
   pop.on('blur', () => pop.hide())
+  pop.on('hide', () => pop.webContents.send('hidden'))
   pop.on('close', e => { if (!quitting) { e.preventDefault(); pop.hide() } })
 }
 
@@ -340,6 +341,11 @@ ipcMain.handle('set-prefs', (_, v) => {
 app.whenReady().then(() => {
   if (!first) return
   Menu.setApplicationMenu(null)
+  // Only Breezy's own pages may use the mic, and only the mic
+  const ours = page => !!page && page.getURL().startsWith('file://')
+  session.defaultSession.setPermissionRequestHandler((page, permission, answer, details) =>
+    answer(ours(page) && permission === 'media' && !details.mediaTypes?.includes('video')))
+  session.defaultSession.setPermissionCheckHandler((page, permission) => ours(page) && permission === 'media')
   window = new BrowserWindow({
     width: 1000,
     height: 700,

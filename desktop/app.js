@@ -109,6 +109,7 @@ async function send (text) {
   if (speaking) talk(reply.text, prefs.voice, prefs.rate)
 }
 
+$('mic').addEventListener('click', () => listen($('mic'), (words, problem) => words ? send(words) : cloud('', element('p', problem))))
 $('wisp').addEventListener('click', goHome)
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('settings').open) goHome() })
 

@@ -16,3 +16,4 @@ body{--glass:rgba(255,252,245,.7);gap:0;padding:14px;--ink:#172440}
 #wisp,body:not(.home) #wisp{width:58px;animation:none}
 #ask{width:100%}
 #box{background:var(--glass)}
+#mic.hearing{background:#FF9FB0;color:#172440}

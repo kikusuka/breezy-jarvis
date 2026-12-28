@@ -23,7 +23,7 @@
   <main id="chat" aria-live="polite" hidden></main>
   <img id="wisp" src="images/wisp.png" alt="Breezy. Click to go back to the start.">
 </div>
-<form id="ask"><input id="box" autocomplete="off" placeholder="tell breezy..." autofocus><button class="send">go</button></form>
+<form id="ask"><input id="box" autocomplete="off" placeholder="tell breezy..." autofocus><button type="button" id="mic" class="puff" aria-label="talk to Breezy">mic</button><button class="send">go</button></form>
 <dialog id="settings">
   <form method="dialog" id="keys">
     <h2>settings</h2>
@@ -62,6 +62,7 @@
   </form>
 </dialog>
 <script src="voice.js"></script>
+<script src="listen.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

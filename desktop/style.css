@@ -70,3 +70,4 @@ dialog .foot{justify-content:flex-end;margin-top:8px}
 details summary{cursor:pointer;margin:8px 0}
 body{display:flex;flex-direction:column;gap:8px;padding:14px 20px 20px}
 :root[data-sky=day] .star{color:#E8A317;text-shadow:0 0 6px #fff;font-size:1.6rem}
+#mic.hearing{background:#FF9FB0;color:#172440;animation:twinkle 1s infinite}

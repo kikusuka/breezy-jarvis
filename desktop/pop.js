@@ -42,18 +42,32 @@ function show (reply) {
   if (prefs.speaking) talk(reply.text, prefs.voice, prefs.rate)
 }
 
-$('ask').addEventListener('submit', async e => {
-  e.preventDefault()
-  const text = $('box').value.trim()
-  if (!text) return
+const startListening = () => listen($('mic'), (words, problem) => {
+  if (words) return ask(words)
+  $('out').hidden = false
+  $('out').replaceChildren(element('p', problem))
+})
+
+async function ask (text) {
   $('box').value = ''
   $('out').hidden = false
-  $('out').replaceChildren(element('p', '…'))
+  const waiting = element('p', '…')
+  $('out').replaceChildren(element('p', '“' + text + '”'), waiting)
   document.body.classList.add('thinking')
   show(await window.breezy.say(text))
   document.body.classList.remove('thinking')
+}
+$('ask').addEventListener('submit', e => {
+  e.preventDefault()
+  const text = $('box').value.trim()
+  listen.cancel()
+  if (text) ask(text)
 })
+$('mic').addEventListener('click', startListening)
+// Typing means you'd rather type
+$('box').addEventListener('input', () => listen.cancel())
 $('full').addEventListener('click', () => window.breezy.openFull())
 addEventListener('keydown', e => { if (e.key === 'Escape') { hush(); window.breezy.hidePop() } })
-window.breezy.onSummoned(summoned)
+window.breezy.onSummoned(async () => { await summoned(); startListening() })
+window.breezy.onHidden(() => listen.cancel())
 summoned()
