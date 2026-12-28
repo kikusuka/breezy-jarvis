@@ -52,4 +52,6 @@ dependencies {
     testImplementation("org.json:json:20240303")
     // QR scanning (Apache 2.0), only in the normal app
     "standardImplementation"("com.journeyapps:zxing-android-embedded:4.3.0")
+    // The scanner needs this and does not bring it along; without it, opening the camera crashed
+    "standardImplementation"("androidx.core:core:1.13.1")
 }
