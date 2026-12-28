@@ -32,6 +32,9 @@ sealed interface Command {
     data class Event(val title: String, val weekday: Int?, val daysAhead: Int, val hour: Int?, val minute: Int) : Command
     /** Something for the paired laptop, in your own words. */
     data class Laptop(val text: String) : Command
+    /** Android lets no app shut another or wipe its cache, so these take you as far as allowed. */
+    object Leave : Command
+    data class ClearCache(val app: String) : Command
     object Unknown : Command
 }
 
@@ -73,6 +76,10 @@ fun parse(input: String): Command {
     if (paying.matches(asked)) return Command.PaymentMode
     if (foundPhone.matches(asked)) return Command.FoundPhone
     forLaptop(asked)?.let { return Command.Laptop(it) }
+    Regex("^(?:clear|delete|wipe|empty)(?: the| my)?(?: (.+?))? cache(?: of (.+))?$").find(asked)?.let {
+        return Command.ClearCache(it.groupValues[1].ifEmpty { it.groupValues[2] })
+    }
+    if (Regex("^(?:close|exit|quit) (?!.*(?:call|alarm|timer)).+$|^go (?:to (?:the )?)?home(?: screen)?$").matches(asked)) return Command.Leave
     if (healthQuestion.containsMatchIn(input)) return Command.PhoneHealth
     parseMemory(input)?.let { return it }
     val heard = input.lowercase().replace('’', '\'')

@@ -66,6 +66,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Crash.watch(this)
+        Crash.report(this)
         Style.use(this)
         // Dark status bar icons on the bright sky
         @Suppress("DEPRECATION")
@@ -424,10 +426,12 @@ class MainActivity : Activity() {
                 addView(row("Link my laptop", detail("Scan the code in Breezy on your laptop. Then say: volume up on my laptop.")) {
                     Link.scan(this@MainActivity)
                 })
-                addView(row("Unlink", detail("Forget the laptop on this phone")) {
+                unlinkRow = row("Unlink", detail("Forget the laptop on this phone")) {
                     Link.forget(this@MainActivity)
                     android.widget.Toast.makeText(this@MainActivity, "Unlinked. Also press forget on the laptop.", android.widget.Toast.LENGTH_LONG).show()
-                })
+                    showState()
+                }
+                addView(unlinkRow)
             }
             addView(heading("how I think"))
             addView(row("On-phone brain", brainState) { brain() })
@@ -503,7 +507,11 @@ class MainActivity : Activity() {
         else @Suppress("DEPRECATION") super.onBackPressed()
     }
 
+    private var unlinkRow: View? = null
+
     private fun showAccess() {
+        // Nothing to unlink until a laptop is linked
+        unlinkRow?.visibility = if (Link.paired(this)) View.VISIBLE else View.GONE
         fun words(ok: Boolean) = if (ok) "Allowed" else "Tap to allow"
         handsState.text = if (HandsService.instance != null) "Allowed. Try: open youtube and search for lo-fi"
             else "Tap, then turn on ${getString(R.string.app_name)}"

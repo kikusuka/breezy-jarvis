@@ -81,4 +81,12 @@ class PhrasesTest {
         assertEquals(null, FollowUp.resolve("delete it", 1000))
         FollowUp.clear()
     }
+
+    @Test fun closeAndCache() {
+        means("close youtube", "Leave")
+        means("go home", "Leave")
+        means("clear the cache", "ClearCache")
+        assertEquals(Command.ClearCache("youtube"), parse("clear youtube cache"))
+        means("cut the call", "EndCall")
+    }
 }

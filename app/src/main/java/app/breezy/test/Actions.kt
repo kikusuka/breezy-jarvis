@@ -73,10 +73,24 @@ class Actions(private val context: Context, private val askPhoneAccess: () -> Un
             is Command.Event -> event(command)
             is Command.App -> "Ask me that directly and I'll do it."
             is Command.Laptop -> "Ask me that directly and I'll do it."
+            Command.Leave -> start("Back to your home screen. Android doesn't let me fully shut other apps; swipe it away in recents for that.",
+                "I couldn't go home.", Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+            is Command.ClearCache -> clearCache(command.app)
             Command.Unknown -> "I don't know that one yet."
         }
     } catch (e: Exception) {
         "That didn't work: ${e.message}"
+    }
+
+    /** Opens the app's own info page; only you can press Clear cache there. */
+    private fun clearCache(asked: String): String {
+        val wanted = asked.trim()
+        val found = if (wanted.isEmpty()) null else context.packageManager.queryIntentActivities(launchable(), 0)
+            .firstOrNull { it.loadLabel(context.packageManager).toString().equals(wanted, true) }
+        return if (found != null) start("Here's ${found.loadLabel(context.packageManager)}. Tap Storage, then Clear cache. Android only lets you press that.",
+            "I couldn't open that page.", Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${found.activityInfo.packageName}")))
+        else start("Android doesn't let me clear caches. Pick the app here, then Storage, then Clear cache.",
+            "I couldn't open your apps list.", Intent(Settings.ACTION_APPLICATION_SETTINGS))
     }
 
     private fun launch(intent: Intent) = context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
