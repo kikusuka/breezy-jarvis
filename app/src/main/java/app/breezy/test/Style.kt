@@ -24,6 +24,8 @@ object Style {
         context.getSharedPreferences("look", 0).edit().putString("sky", value).apply()
 
     fun now(context: Context): String {
+        // Canary is always black, so nobody mistakes it for the normal app
+        if (Canary.on(context)) return "canary"
         val chosen = choice(context)
         if (chosen != "auto") return chosen
         return when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
@@ -45,6 +47,10 @@ object Style {
         sky = if (bright) R.drawable.sky_day else if (phase == "night") R.drawable.sky_night else R.drawable.sky
         card = if (bright) R.drawable.card_day else R.drawable.card
         pill = if (bright) R.drawable.pill_day else R.drawable.pill_dark
+        if (phase == "canary") {
+            BG = 0xFF050507.toInt()
+            SURFACE = 0xFF15161D.toInt()
+        }
     }
 }
 

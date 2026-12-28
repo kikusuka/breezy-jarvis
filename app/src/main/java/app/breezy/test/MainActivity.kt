@@ -112,7 +112,9 @@ class MainActivity : Activity() {
             addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         }
         setContentView(root)
-        if (!getSharedPreferences("look", MODE_PRIVATE).getBoolean("welcomed", false)) welcome()
+        Canary.gate(this) {
+            if (!getSharedPreferences("look", MODE_PRIVATE).getBoolean("welcomed", false)) welcome()
+        }
 
         // With the keyboard up there isn't room for everything, so the answer gets the space
         var tallest = 0
@@ -429,6 +431,9 @@ class MainActivity : Activity() {
                         .setNegativeButton("Not now", null)
                         .show()
                 })
+                addView(row("Payments and safety", detail("Read this before you pay for anything")) {
+                    Canary.guide(this@MainActivity) { showState() }
+                })
             }
             addView(row("Show over other apps", overlayState) {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pack))
@@ -448,10 +453,10 @@ class MainActivity : Activity() {
             addView(row("Screen brightness", brightState) {
                 startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, pack))
             })
-            addView(heading("how I look"))
+            if (!Canary.on(this@MainActivity)) addView(heading("how I look"))
             val choices = listOf("auto", "day", "evening", "night")
             val chosen = Style.choice(this@MainActivity)
-            addView(row("Sky", detail(if (chosen == "auto") "Follows the time of day. Tap to change."
+            if (!Canary.on(this@MainActivity)) addView(row("Sky", detail(if (chosen == "auto") "Follows the time of day. Tap to change."
                 else "Always $chosen. Tap to change.")) {
                 Style.choose(this@MainActivity, choices[(choices.indexOf(chosen) + 1) % choices.size])
                 recreate()
@@ -485,7 +490,7 @@ class MainActivity : Activity() {
     private fun showAccess() {
         fun words(ok: Boolean) = if (ok) "Allowed" else "Tap to allow"
         handsState.text = if (HandsService.instance != null) "Allowed. Try: open youtube and search for lo-fi"
-            else "Tap, then turn on Breezy Assistant"
+            else "Tap, then turn on ${getString(R.string.app_name)}"
         overlayState.text = words(Settings.canDrawOverlays(this))
         dndState.text = words(getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted)
         brightState.text = words(Settings.System.canWrite(this))
