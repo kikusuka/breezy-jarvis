@@ -1,0 +1,117 @@
+// Finding and fixing laptop trouble. Looking is free; anything that changes something is asked first.
+// Every command is fixed text. Nothing from you or an AI is ever placed inside one.
+const fs = require('fs')
+const os = require('os')
+const path = require('path')
+const dns = require('dns').promises
+const { execFile } = require('child_process')
+
+const powershell = script => new Promise((done, fail) => execFile('powershell.exe',
+  ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from("$ProgressPreference='SilentlyContinue'\n" + script, 'utf16le').toString('base64')],
+  { windowsHide: true, timeout: 60000 }, (error, out) => error ? fail(error) : done(out)))
+
+const gb = n => (n / 1024 ** 3).toFixed(1)
+const list = text => [].concat(JSON.parse(text || '[]'))
+
+/** The programs using the most memory, all their windows added together. */
+const hogs = async () => list(await powershell(
+  'Get-Process | Group-Object ProcessName | ForEach-Object { [pscustomobject]@{ name = $_.Name; mb = [int](($_.Group | Measure-Object WorkingSet64 -Sum).Sum / 1MB) } } | Sort-Object mb -Descending | Select-Object -First 5 | ConvertTo-Json -Compress'))
+
+const startups = async () => list(await powershell(
+  '@(Get-CimInstance Win32_StartupCommand | Select-Object -ExpandProperty Name) | ConvertTo-Json -Compress'))
+
+/** Temporary files older than two days. Links are never followed, so nothing outside the folder is touched. */
+function oldTemp (folder = os.tmpdir(), now = Date.now()) {
+  const found = []
+  const walk = (dir, depth) => {
+    let entries = []
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }) } catch { return }
+    for (const e of entries) {
+      const full = path.join(dir, e.name)
+      if (e.isSymbolicLink() || found.length >= 20000) continue
+      if (e.isDirectory()) { if (depth < 6) walk(full, depth + 1); continue }
+      try {
+        const s = fs.statSync(full)
+        if (e.isFile() && now - Math.max(s.mtimeMs, s.birthtimeMs) > 2 * 86400000) found.push({ path: full, size: s.size })
+      } catch {}
+    }
+  }
+  walk(folder, 0)
+  return found
+}
+
+function remove (files) {
+  let count = 0
+  let bytes = 0
+  for (const f of files) {
+    try { fs.unlinkSync(f.path); count++; bytes += f.size } catch {} // in use, so it stays
+  }
+  return { count, bytes }
+}
+
+const online = () => Promise.race([
+  dns.lookup('www.microsoft.com').then(() => true, () => false),
+  new Promise(done => setTimeout(done, 5000, false))
+])
+
+async function diagnose () {
+  const problems = []
+  const suggest = []
+  const free = os.freemem()
+  const total = os.totalmem()
+  let top = []
+  try { top = await hogs() } catch {}
+  if (free / total < 0.2) {
+    problems.push(`Memory is nearly full: ${gb(free)} of ${gb(total)} GB free. Biggest: ${top.slice(0, 3).map(h => `${h.name} ${gb(h.mb * 1024 ** 2)} GB`).join(', ')}.`)
+    const closable = top.find(h => !/^(system|idle|registry|memory compression|explorer|svchost|dwm|msmpeng|breezy assistant|electron)$/i.test(h.name))
+    if (closable) suggest.push('close ' + closable.name)
+  }
+  try {
+    const disk = await fs.promises.statfs(os.homedir())
+    if (disk.bavail / disk.blocks < 0.1) {
+      problems.push(`Storage is nearly full: ${gb(disk.bavail * disk.bsize)} GB free.`)
+      suggest.push('empty recycle bin', 'open storage settings')
+    }
+  } catch {}
+  const junk = oldTemp().reduce((n, f) => n + f.size, 0)
+  if (junk > 200 * 1024 ** 2) { problems.push(`${gb(junk)} GB of old temporary files can go.`); suggest.push('clean temp files') }
+  try {
+    const starting = await startups()
+    if (starting.length > 6) { problems.push(`${starting.length} programs start with Windows, which slows startup.`); suggest.push('startup apps') }
+  } catch {}
+  if (os.uptime() > 3 * 86400) { problems.push(`It hasn't restarted in ${Math.round(os.uptime() / 86400)} days.`); suggest.push('restart') }
+  if (!await online()) { problems.push("It can't reach the internet."); suggest.push('fix my internet') }
+  const text = problems.length
+    ? 'Here is what I found:\n• ' + problems.join('\n• ')
+    : `Nothing obvious is wrong: ${gb(free)} of ${gb(total)} GB memory is free and you're online.`
+  return { text, suggest }
+}
+
+async function fixInternet () {
+  try { await powershell('Clear-DnsClientCache') } catch {}
+  return await online()
+    ? { text: "You're online. I cleared the saved web addresses, so try the page again." }
+    : { text: "Still no internet. Turn Wi-Fi off and on, then restart your router. I've put the network page below.", suggest: ['open network settings'] }
+}
+
+const pages = { startup: 'ms-settings:startupapps', storage: 'ms-settings:storagesense', network: 'ms-settings:network-status', sound: 'ms-settings:sound', update: 'ms-settings:windowsupdate', bluetooth: 'ms-settings:bluetooth' }
+
+const emptyBin = () => powershell('Clear-RecycleBin -Force -ErrorAction Stop')
+
+/** Lets the paired phone reach Breezy, from this network only. Replaces any "block" answer given earlier. */
+function firewallScript (program, port) {
+  const p = "'" + program.replace(/['\u2018\u2019]/g, "$&$&") + "'"
+  return `$ErrorActionPreference = 'Stop'
+Get-NetFirewallApplicationFilter -Program ${p} -ErrorAction SilentlyContinue | Get-NetFirewallRule | Remove-NetFirewallRule
+New-NetFirewallRule -DisplayName 'Breezy Assistant phone link' -Direction Inbound -Action Allow -Program ${p} -Protocol TCP -LocalPort ${Number(port)} -RemoteAddress LocalSubnet -Profile Any | Out-Null`
+}
+
+// Windows shows its own "allow changes?" box. Saying no changes nothing.
+const openFirewall = (program, port) => {
+  const inner = Buffer.from(firewallScript(program, port), 'utf16le').toString('base64')
+  return powershell(`$ErrorActionPreference = 'Stop'
+$p = Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList '-NoProfile','-EncodedCommand','${inner}'
+if ($p.ExitCode -ne 0) { exit 1 }`)
+}
+
+module.exports = { diagnose, hogs, startups, oldTemp, remove, fixInternet, pages, emptyBin, firewallScript, openFirewall, powershell }

@@ -23,6 +23,13 @@ function parse (input) {
   if ((m = t.match(/^(?:find|search for|where is|where's) (?:my |the |a )?(?:file (?:(?:called|nam+ed) )?)?(.+?) file$/i)) ||
       (m = t.match(/^find (?:my |the |a )?file (?:(?:called|nam+ed) )?(.+)$/i))) return { type: 'files', words: m[1] }
   const pc = (action, extra) => ({ type: 'pc', action, ...extra })
+  const fix = action => ({ type: 'fix', action })
+  if (/^(?:fix|check up on|diagnose|speed up) (?:my |the )?(?:laptop|pc|computer)$|^why is (?:my |the )?(?:laptop|pc|computer) (?:so )?slow$|^(?:my )?(?:laptop|pc|computer) is (?:so )?slow$/i.test(t)) return fix('diagnose')
+  if (/^(?:clean|clear|delete)(?: up| out)?(?: my| the)? (?:temp(?:orary)? files|junk(?: files)?)$/i.test(t)) return fix('temp')
+  if (/^empty (?:my |the )?(?:recycle )?bin$/i.test(t)) return fix('bin')
+  if (/^fix (?:my |the )?(?:internet|wi-?fi|network|connection)$|^(?:i have )?no internet$/i.test(t)) return fix('internet')
+  if ((m = t.match(/^(?:open )?(?:the )?(startup|storage|network|sound|update|bluetooth)(?: apps| settings)?$/i)) && /^open|apps|settings/i.test(t)) return { type: 'fix', action: 'page', page: m[1].toLowerCase() }
+  if (/^(?:fix (?:my |the )?sound|(?:i have )?no sound)$/i.test(t)) return { type: 'fix', action: 'page', page: 'sound' }
   if (/^(volume up|louder|turn (it|the volume) up|increase (the )?volume)$/i.test(t)) return pc('louder')
   if (/^(volume down|quieter|turn (it|the volume) down|(lower|decrease) (the )?volume)$/i.test(t)) return pc('quieter')
   if (/^(un)?mute( it| the (volume|sound))?$/i.test(t)) return pc('mute')

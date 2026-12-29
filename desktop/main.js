@@ -8,6 +8,7 @@ const tidy = require('./tidy')
 const { connect, spares } = require('./keys')
 require('./speak')
 const pc = require('./pc')
+const fixer = require('./fixer')
 const QRCode = require('qrcode')
 const { createLink, addresses } = require('./link')
 const PORT = 47615
@@ -71,7 +72,7 @@ const history = []
 const instructions = 'You are Breezy, a calm, warm assistant on a laptop. Answer briefly. ' +
   'If the person wants something done on the laptop, reply with only one line starting "DO: " followed by one of: ' +
   'open <app or site>; play <song or video>; search for <words>; find my file <name>; organise <desktop|downloads|documents>; ' +
-  'delete <words in the file names>; undo; volume up; volume down; mute; pause; next song; set brightness <number>; screenshot; lock; shut down; restart; close <app>; open <downloads|documents|pictures>; set a timer for <n> <seconds|minutes|hours>; how is my laptop. ' +
+  'delete <words in the file names>; undo; volume up; volume down; mute; pause; next song; set brightness <number>; screenshot; lock; shut down; restart; close <app>; open <downloads|documents|pictures>; fix my laptop; fix my internet; clean temp files; empty recycle bin; startup apps; set a timer for <n> <seconds|minutes|hours>; how is my laptop. ' +
   'Otherwise just answer. You cannot do anything else on the computer, so never claim that you did.'
 
 // Built-in Windows programs that have no Start menu shortcut to find
@@ -168,6 +169,13 @@ async function confirmJob (id, yes) {
     lastTidy = tidy.move(job.items)
     return { text: `Done, I moved ${lastTidy.length} of ${job.items.length} files. Say "undo" to put them back.` }
   }
+  if (job.kind === 'temp') {
+    const { count, bytes } = fixer.remove(job.items)
+    return { text: `Cleared ${count} old temporary files, ${(bytes / 1024 ** 3).toFixed(1)} GB. Anything in use was left alone.` }
+  }
+  if (job.kind === 'bin') {
+    try { await fixer.emptyBin(); return { text: 'The Recycle Bin is empty.' } } catch { return { text: "I couldn't empty it. It may already be empty." } }
+  }
   if (job.kind === 'close' || job.kind === 'power') {
     try {
       if (job.kind === 'power') {
@@ -183,6 +191,20 @@ async function confirmJob (id, yes) {
     try { await shell.trashItem(file.path); gone++ } catch {}
   }
   return { text: `I moved ${gone} of ${job.items.length} files to the Recycle Bin. You can restore them from there.` }
+}
+
+async function mend ({ action, page }) {
+  if (process.platform !== 'win32') return { text: 'I can only do that on Windows.' }
+  if (action === 'diagnose') return fixer.diagnose()
+  if (action === 'internet') return fixer.fixInternet()
+  if (action === 'page') { await shell.openExternal(fixer.pages[page]); return { text: `Opening ${page} settings.` } }
+  if (action === 'temp') {
+    const files = fixer.oldTemp()
+    if (!files.length) return { text: 'There are no old temporary files to clear.' }
+    const size = (files.reduce((n, f) => n + f.size, 0) / 1024 ** 3).toFixed(1)
+    return ask('temp', files, `Permanently delete ${files.length} temporary files older than two days (${size} GB)?`, ['Only your temporary folder. Your own files are not in it.'])
+  }
+  return ask('bin', [], 'Empty the Recycle Bin? Those files are gone for good.', ['This cannot be undone.'])
 }
 
 async function control ({ action, level, name, folder }) {
@@ -228,6 +250,7 @@ async function run (command, text) {
     case 'app': return { text: await openApp(command) }
     case 'timer': return { text: remindLater(command) }
     case 'pc': return control(command)
+    case 'fix': return mend(command)
     case 'organise': {
       const moves = tidy.plan(app.getPath(command.folder))
       if (!moves.length) return { text: `Your ${command.folder} is already tidy.` }
@@ -266,7 +289,7 @@ async function run (command, text) {
   }
 }
 
-const aiMay = ['app', 'url', 'timer', 'files', 'organise', 'trash', 'undo', 'health', 'pc']
+const aiMay = ['app', 'url', 'timer', 'files', 'organise', 'trash', 'undo', 'health', 'pc', 'fix']
 
 async function answer (said) {
   const text = String(said).slice(0, 2000)
@@ -286,7 +309,7 @@ const phoneKey = () => {
 }
 
 // Things that can lose work need their own switch, which only the laptop can flip
-const risky = c => c && ['trash', 'organise', 'undo'].includes(c.type) || (c?.type === 'pc' && ['close', 'shutdown', 'restart'].includes(c.action))
+const risky = c => c && ['trash', 'organise', 'undo'].includes(c.type) || (c?.type === 'fix' && ['temp', 'bin'].includes(c.action)) || (c?.type === 'pc' && ['close', 'shutdown', 'restart'].includes(c.action))
 let fromPhone = false
 
 async function phoneAsked (request) {
@@ -353,6 +376,10 @@ ipcMain.handle('phone-pair', async () => {
   if (!await listenForPhone()) return { problem: "I couldn't open the connection. Close other copies of Breezy." }
   const code = `breezy-pair:1:${where.slice(0, 4).join(',')}:${PORT}:${link.startPairing()}`
   return { image: await QRCode.toDataURL(code, { margin: 2, width: 260 }) }
+})
+ipcMain.handle('phone-firewall', async () => {
+  if (process.platform !== 'win32') return 'This is only needed on Windows.'
+  try { await fixer.openFirewall(process.execPath, PORT); return '' } catch { return "Nothing was changed. Press it again and say Yes to Windows, using an administrator account." }
 })
 ipcMain.handle('phone-stop', () => link.cancelPairing())
 ipcMain.handle('site', () => shell.openExternal(SITE))

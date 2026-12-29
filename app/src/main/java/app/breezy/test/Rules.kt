@@ -61,6 +61,7 @@ private fun forLaptop(asked: String): String? {
     Regex("^(.+?) (?:on|in) (?:my |the )?$laptopWord$").find(asked)?.let { return it.groupValues[1] }
     Regex("^(?:on (?:my |the )?$laptopWord[,:]? |$laptopWord[,:] )(.+)$").find(asked)?.let { return it.groupValues[1] }
     if (Regex("^how(?:'s| is) my $laptopWord(?: doing)?$").matches(asked)) return "how is my laptop"
+    if (Regex("^(?:fix|diagnose|speed up) my $laptopWord$|^why is my $laptopWord (?:so )?slow$|^my $laptopWord is (?:so )?slow$").matches(asked)) return "fix my laptop"
     Regex("^(shut ?down|restart|lock) (?:my |the )?$laptopWord$").find(asked)?.let {
         return if (it.groupValues[1].startsWith("shut")) "shut down" else it.groupValues[1]
     }

@@ -29,6 +29,7 @@ class LinkTest {
         assertEquals("open youtube", sent("hey breezy, open youtube on my laptop"))
         assertEquals("shut down", sent("shut down my laptop"))
         assertEquals("how is my laptop", sent("how's my laptop"))
+        assertEquals("fix my laptop", sent("why is my laptop so slow"))
         assertNull(sent("torch on"))
     }
 }

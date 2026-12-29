@@ -104,7 +104,13 @@ async function send (text) {
     file.addEventListener('click', () => window.breezy.openResult(i, name))
     return file
   })
-  cloud(text, element('p', reply.text), ...files, ...(reply.confirm ? preview(reply) : []))
+  // Suggested next steps: one tap says the words for you, and risky ones still ask
+  const next = (reply.suggest || []).map(words => {
+    const button = element('button', words, 'tag file')
+    button.addEventListener('click', () => send(words))
+    return button
+  })
+  cloud(text, element('p', reply.text), ...files, ...next, ...(reply.confirm ? preview(reply) : []))
   document.body.classList.remove('thinking')
   if (speaking) talk(reply.text, prefs.voice, prefs.rate)
 }
@@ -212,3 +218,8 @@ showPhone()
 $('settings').addEventListener('close', () => { hideQr(); pairStatus(''); window.breezy.phoneStop() })
 window.breezy.onPairDone(() => { if ($('settings').open) $('settings').close() })
 $('made').addEventListener('click', () => window.breezy.site())
+$('firewall').addEventListener('click', async () => {
+  pairStatus('Windows will ask to allow a change. Press Yes.')
+  const problem = await window.breezy.phoneFirewall()
+  pairStatus(problem || '✓ Connection allowed, from your own network only. Now press pair a phone.')
+})
