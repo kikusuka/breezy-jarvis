@@ -9,6 +9,8 @@ The order to build in. Finish a stage before starting the next. Change it whenev
 - [ ] Fix whatever those turn up
 - [ ] World news paper plane tried on the real laptop (built ahead of the list, Kiku's choice)
 - [ ] Phone swipes tried on the real phone (built ahead of the list, Kiku's choice)
+- [ ] Daily routines tried on both devices (built ahead of the list, Kiku's choice)
+- [ ] Laptop file check-up tried on real files (built ahead of the list, Kiku's choice)
 
 ## Next: beta release
 - [ ] Permanent signing key kept as a GitHub secret
@@ -34,6 +36,10 @@ Every feature should show up as something in Breezy's sky, not as another menu.
 - Routines: "study time" turns the sky to evening and sets things up, after a yes
 
 A feature is worth keeping if Kiku would use it twice a week, or it makes someone say "wait, show me that".
+
+## Planned next (Kiku's wishlist)
+1. Call rules on the phone: who gets through, and for how long
+2. Mail: Breezy's own address first; reading the owner's mail only with permission, read only. Mail text is never a command.
 
 ## Not doing
 - Payments, banking, password or OTP handling

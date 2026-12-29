@@ -41,6 +41,11 @@ object Assistant {
             }
             return
         }
+        Routines.answer(context, said)?.let {
+            Trail.add(it)
+            answer(it)
+            return
+        }
         if (Agent.answer(said, answer)) return
         if (followed != null) {
             FollowUp.remember(followed)

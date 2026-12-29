@@ -11,6 +11,8 @@ function parse (input) {
   const t = input.trim().replace(/[.!?]+$/, '')
     .replace(/^(hey |hi |ok |okay )?breezy\b[,.!? ]*/i, '').replace(/^(please|can you|could you)\s+/i, '').trim()
   const q = encodeURIComponent
+  const daily = routine(t)
+  if (daily) return daily
   if (!t && /breezy/i.test(input)) return { type: 'say', say: "Yes, I'm here." }
   let m
   const units = { second: 1000, minute: 60000, hour: 3600000 }
@@ -52,6 +54,9 @@ function parse (input) {
   if (/^(how'?s|how is) my (laptop|pc|computer)( doing)?$|^(laptop|system) status$/i.test(t)) return { type: 'health' }
   if (/^(good morning|brief me|what'?s (on )?my day)( breezy)?$/i.test(t)) return { type: 'briefing' }
   if (/^(?:what'?s|what is) (?:happening|going on)(?: in the world| today)?$|^(?:what'?s the |world |today'?s )?news$|^brief me on the world$/i.test(t)) return { type: 'news' }
+  if (/^(?:what are |show |list )?(?:my )?routines$/i.test(t)) return { type: 'routines' }
+  if (/^(?:delete|remove|stop|clear|cancel) (?:all )?(?:my |the )?routines$/i.test(t)) return { type: 'routines', clear: true }
+  if (/^(?:check|scan|look through) (?:all )?(?:my )?files\b|^(?:find|any) (?:junk|useless files)\b|^what (?:can|should) i delete$/i.test(t)) return { type: 'checkup' }
   if (/^what do you remember( about me)?$/i.test(t)) return { type: 'recall' }
   if ((m = t.match(/^remember (?:that )?(.+)$/i))) return { type: 'remember', note: m[1] }
   if ((m = t.match(/^forget (?:about |that )?(.+)$/i))) return { type: 'forget', words: m[1] }
@@ -72,6 +77,27 @@ function parse (input) {
   return { type: 'chat' }
 }
 
+// "volume down at 10 pm every day". Only harmless things can repeat.
+function routine (t) {
+  const every = t.match(/\b(every ?day|daily|every night|every morning|every evening)\b/i)
+  const at = t.match(/\bat (\d{1,2})(?:[:.](\d{2}))? ?(am|pm|a\.m|p\.m)?(?![a-z0-9])/i)
+  if (!every || !at) return null
+  let hour = Number(at[1])
+  const minute = Number(at[2] || 0)
+  let half = (at[3] || '').toLowerCase().replace(/\./g, '')
+  if (!half && /morning/i.test(every[1])) half = 'am'
+  if (!half && /night|evening/i.test(every[1])) half = 'pm'
+  const no = say => ({ type: 'say', say })
+  if (hour > 23 || minute > 59 || (half && (hour < 1 || hour > 12))) return no("That time doesn't look right.")
+  if (!half && hour >= 1 && hour <= 12) return no('AM or PM? Say it again with that.')
+  if (half) hour = hour % 12 + (half === 'pm' ? 12 : 0)
+  const words = t.replace(at[0], ' ').replace(every[0], ' ').replace(/\s+/g, ' ').replace(/^[ ,]+|[ ,]+$/g, '')
+  if (!repeatable(parse(words))) return no('Daily routines can change volume or brightness, pause music, lock, open something or tell you the news.')
+  return { type: 'routine', hour, minute, words }
+}
+
+const repeatable = c => ['app', 'url', 'news', 'briefing'].includes(c.type) || (c.type === 'pc' && ['louder', 'quieter', 'mute', 'pause', 'brightness', 'lock'].includes(c.action))
+
 /** Picks the Start menu shortcut that matches a spoken name, if exactly one is clearly it. */
 function pickShortcut (name, shortcuts) {
   const allowed = shortcuts.filter(s => !offLimits.test(s.name))
@@ -81,4 +107,4 @@ function pickShortcut (name, shortcuts) {
   return near.sort((a, b) => a.name.length - b.name.length)[0] || null
 }
 
-module.exports = { parse, pickShortcut }
+module.exports = { parse, pickShortcut, repeatable }

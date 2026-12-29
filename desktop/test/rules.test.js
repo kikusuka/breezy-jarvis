@@ -188,3 +188,24 @@ test('a country named in a headline is found', () => {
   assert.ok(b.lat < 10 && b.lon > 20)
   assert.equal(c.lat, undefined)
 })
+
+test('routines only repeat harmless things', () => {
+  assert.deepEqual(parse('turn volume down at 10pm every day'), { type: 'routine', hour: 22, minute: 0, words: 'turn volume down' })
+  assert.equal(parse('every morning at 8 tell me the news').type, 'say')
+  assert.equal(parse('every morning at 8 world news').hour, 8)
+  for (const bad of ['every day at 9 pm shut down', 'every day at 9 pm delete screenshots', 'every day at 9 mute']) assert.equal(parse(bad).type, 'say')
+  assert.equal(parse('delete routines').type, 'routines')
+  assert.equal(parse('check all my files and see if there is bad stuff').type, 'checkup')
+})
+
+test('the file check keeps one copy of everything', async () => {
+  const fs = require('fs')
+  const path = require('path')
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'breezy-'))
+  const same = Buffer.alloc(200000, 7)
+  for (const name of ['a.bin', 'a copy.bin']) fs.writeFileSync(path.join(dir, name), same)
+  fs.writeFileSync(path.join(dir, 'other.bin'), Buffer.alloc(200000, 8))
+  const { junk } = await require('../checkup').findJunk([dir], dir)
+  assert.equal(junk.length, 1)
+  fs.rmSync(dir, { recursive: true })
+})

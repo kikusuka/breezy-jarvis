@@ -2,7 +2,8 @@ const { app, BrowserWindow, ipcMain, shell, safeStorage, Menu, Tray, Notificatio
 const fs = require('fs')
 const path = require('path')
 const { execFile } = require('child_process')
-const { parse, pickShortcut } = require('./rules')
+const { parse, pickShortcut, repeatable } = require('./rules')
+const { findJunk } = require('./checkup')
 const { findFiles, health, Memory, safeToOpen } = require('./skills')
 const tidy = require('./tidy')
 const { connect, spares } = require('./keys')
@@ -73,7 +74,7 @@ const history = []
 const instructions = 'You are Breezy, a calm, warm assistant on a laptop. Answer briefly. ' +
   'If the person wants something done on the laptop, reply with only one line starting "DO: " followed by one of: ' +
   'open <app or site>; play <song or video>; search for <words>; find my file <name>; organise <desktop|downloads|documents>; ' +
-  'delete <words in the file names>; undo; volume up; volume down; mute; pause; next song; set brightness <number>; screenshot; lock; shut down; restart; close <app>; open <downloads|documents|pictures>; fix my laptop; fix my internet; clean temp files; empty recycle bin; startup apps; set a timer for <n> <seconds|minutes|hours>; how is my laptop; world news. ' +
+  'delete <words in the file names>; undo; volume up; volume down; mute; pause; next song; set brightness <number>; screenshot; lock; shut down; restart; close <app>; open <downloads|documents|pictures>; fix my laptop; fix my internet; clean temp files; empty recycle bin; startup apps; set a timer for <n> <seconds|minutes|hours>; how is my laptop; world news; check my files. ' +
   'Otherwise just answer. You cannot do anything else on the computer, so never claim that you did.'
 
 // Built-in Windows programs that have no Start menu shortcut to find
@@ -280,6 +281,23 @@ async function run (command, text) {
       const day = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
       return { text: `${hello} It's ${day}.\nYour laptop: ${await health()}\n${memory().list()}` }
     }
+    case 'routine': {
+      const list = load().routines || []
+      if (list.length >= 20) return { text: 'That\'s 20 routines already. Say "delete routines" first.' }
+      store({ routines: [...list, { hour: command.hour, minute: command.minute, words: command.words }] })
+      return { text: `Okay. Every day at ${clock(command)}: ${command.words}. Keep me running.` }
+    }
+    case 'routines': {
+      if (command.clear) { store({ routines: [] }); return { text: 'All routines are gone.' } }
+      return { text: (load().routines || []).map(r => `${clock(r)}  ${r.words}`).join('\n') || 'No routines yet.' }
+    }
+    case 'checkup': {
+      const found = await findJunk(['desktop', 'documents', 'downloads'].map(n => app.getPath(n)), app.getPath('downloads'))
+      const show = f => f.path.replace(app.getPath('home'), '~')
+      const big = found.big.length ? '\nBig files, which I will not touch:\n' + found.big.map(f => `${(f.size / 1024 ** 3).toFixed(1)} GB  ${show(f)}`).join('\n') : ''
+      if (!found.junk.length) return { text: 'I found no old installers or duplicate copies.' + big }
+      return ask('trash', found.junk, `I found ${found.junk.length} old installers or extra copies. Move them to the Recycle Bin?${big}`, found.junk.map(f => `${f.why}: ${show(f)}`))
+    }
     case 'news': {
       const news = await headlines((url, options) => net.fetch(url, options))
       return news.length
@@ -296,7 +314,7 @@ async function run (command, text) {
   }
 }
 
-const aiMay = ['app', 'url', 'timer', 'files', 'organise', 'trash', 'undo', 'health', 'pc', 'fix', 'news']
+const aiMay = ['app', 'url', 'timer', 'files', 'organise', 'trash', 'undo', 'health', 'pc', 'fix', 'news', 'checkup']
 
 async function answer (said) {
   const text = String(said).slice(0, 2000)
@@ -316,7 +334,7 @@ const phoneKey = () => {
 }
 
 // Things that can lose work need their own switch, which only the laptop can flip
-const risky = c => c && ['trash', 'organise', 'undo'].includes(c.type) || (c?.type === 'fix' && ['temp', 'bin'].includes(c.action)) || (c?.type === 'pc' && ['close', 'shutdown', 'restart'].includes(c.action))
+const risky = c => c && ['trash', 'organise', 'undo', 'checkup'].includes(c.type) || (c?.type === 'fix' && ['temp', 'bin'].includes(c.action)) || (c?.type === 'pc' && ['close', 'shutdown', 'restart'].includes(c.action))
 let fromPhone = false
 
 async function phoneAsked (request) {
@@ -437,6 +455,25 @@ const prefs = () => {
 }
 const store = values => fs.writeFileSync(settingsFile(), JSON.stringify({ ...load(), ...values }))
 
+const clock = r => `${r.hour}:${String(r.minute).padStart(2, '0')}`
+
+// Daily routines, looked at every 20 seconds. Each is checked again before it runs.
+const ran = new Set()
+function runRoutines () {
+  const now = new Date()
+  for (const r of load().routines || []) {
+    const key = `${now.toDateString()} ${r.hour}:${r.minute} ${r.words}`
+    if (r.hour !== now.getHours() || r.minute !== now.getMinutes() || ran.has(key)) continue
+    ran.add(key)
+    const command = parse(r.words)
+    if (!repeatable(command)) continue
+    run(command, '').then(reply => {
+      new Notification({ title: 'Breezy routine', body: reply.text.slice(0, 200) }).show()
+      window.webContents.send('notice', reply.text)
+    })
+  }
+}
+
 function useShortcut (keys) {
   globalShortcut.unregisterAll()
   return globalShortcut.register(keys, togglePop)
@@ -497,6 +534,7 @@ app.whenReady().then(() => {
   makePop()
   useShortcut(prefs().shortcut)
   if (phoneKey()) listenForPhone()
+  setInterval(runRoutines, 20000)
 })
 
 app.on('before-quit', () => { quitting = true })
