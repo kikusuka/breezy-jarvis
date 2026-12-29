@@ -29,11 +29,23 @@ async function locate (feed, fetch) {
   } catch {} // the headlines still get told, the plane just stays put
 }
 
+const countries = require('./countries.json') // made from Natural Earth
+/** The first country a headline names, longest name first so "South Sudan" beats "Sudan". */
+function named (text) {
+  const found = Object.keys(countries).sort((a, b) => b.length - a.length)
+    .map(name => ({ name, at: text.search(new RegExp('\\b' + name.replace(/\./g, '\\.') + '\\b')), size: name.length }))
+    .filter(f => f.at >= 0)
+  const first = found.filter(f => !found.some(o => o.size > f.size && f.at >= o.at && f.at < o.at + o.size)).sort((a, b) => a.at - b.at)[0]
+  return first && { lat: countries[first.name][0], lon: countries[first.name][1] }
+}
+
 /** Up to five stories, each with a place when Wikipedia gives one. */
 function read (feed) {
   return (Array.isArray(feed?.news) ? feed.news : []).map(item => {
     const at = (item.links || []).map(l => l.coordinates).find(good)
-    return { text: plain(item.story || '').slice(0, 300), ...(at ? { lat: at.lat, lon: at.lon } : {}) }
+    const text = plain(item.story || '').slice(0, 300)
+    const where = at || named(text)
+    return { text, ...(where ? { lat: where.lat, lon: where.lon } : {}) }
   }).filter(s => s.text).slice(0, 5)
 }
 

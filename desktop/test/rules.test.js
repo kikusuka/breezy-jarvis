@@ -180,3 +180,11 @@ test('missing places are looked up', async () => {
   await locate(feed, async () => ({ ok: true, json: async () => ({ query: { pages: [{ title: 'France', coordinates: [{ lat: 47, lon: 2 }] }] } }) }))
   assert.equal(read(feed)[0].lat, 47)
 })
+
+test('a country named in a headline is found', () => {
+  const { read } = require('../news')
+  const [a, b, c] = read({ news: [{ story: 'Someone from Guyana gets a job.' }, { story: 'Fighting in South Sudan.' }, { story: 'An actor dies.' }] })
+  assert.ok(a.lat < 10 && a.lon < -55)
+  assert.ok(b.lat < 10 && b.lon > 20)
+  assert.equal(c.lat, undefined)
+})

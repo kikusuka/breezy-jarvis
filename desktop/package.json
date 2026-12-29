@@ -10,7 +10,7 @@
   "devDependencies": { "electron": "^45.8.2", "electron-builder": "^26.18.0" },
   "build": {
     "appId": "app.breezy.desktop",
-    "files": ["*.js", "*.html", "*.css", "images/**", "fonts/**", "!test/**", "!voice/**", "!voice-check.js", "!pc-check.js", "!news-check.js"],
+    "files": ["*.js", "countries.json", "*.html", "*.css", "images/**", "fonts/**", "!test/**", "!voice/**", "!voice-check.js", "!pc-check.js", "!news-check.js"],
     "asarUnpack": ["node_modules/sherpa-onnx*/**"],
     "extraResources": [{ "from": "voice", "to": "voice" }],
     "win": { "icon": "images/icon.png" },
