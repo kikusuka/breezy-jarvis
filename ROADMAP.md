@@ -1,0 +1,47 @@
+# Breezy Assistant roadmap
+
+The order to build in. Finish a stage before starting the next. Change it whenever Kiku's priorities change.
+
+## Now: make what exists work (no new features)
+- [ ] Phone and laptop link on the real devices
+- [ ] "Fix my laptop" tried on the real laptop
+- [ ] Phone test list: wake word, torch follow-up, play, AI memory, lost phone, heads-ups
+- [ ] Fix whatever those turn up
+
+## Next: beta release
+- [ ] Permanent signing key kept as a GitHub secret
+- [ ] Target Android 16 (API 36) and a final app ID
+- [ ] Privacy policy and a licences screen on phone and laptop
+- [ ] Review the GitHub dependency security alerts
+- [ ] Website pages: Breezy Assistant, and Canary on its own page with warnings
+
+## Later: more capable
+1. Conversation that feels natural (longer context, interrupting speech)
+2. Faster replies on the phone
+3. Reminders and routines on both devices
+4. Laptop: more repairs (sound, Bluetooth, updates), each one tested
+5. Phone to laptop: send a file, clipboard
+
+## Not doing
+- Payments, banking, password or OTP handling
+- A laptop link in Canary
+- A server of our own
+
+## Every feature, before it ships
+Security
+- What is the worst a mistake or a stranger could do with it?
+- Deleting, sending, paying, posting or shutting down needs a yes by tap or click, enforced in code. An AI cannot give that yes.
+- Text from screens, files, the web or a model is never treated as a command from the owner.
+- Nothing leaves the device unless the owner can see that it does.
+- From the phone, anything that can lose work stays off until switched on at the laptop.
+- No keys, passwords or card numbers in code, logs or chat.
+
+Quality
+- It shows what it is doing, and says why when it fails.
+- It has a test, and the builds pass.
+- It is reported as untested until it has run on a real device.
+
+## Known risks still open
+- Apps are unsigned or signed with a test key.
+- The one-click firewall fix allows the local network on public Wi-Fi too (pairing is still required).
+- Dependency alerts have not been reviewed.
