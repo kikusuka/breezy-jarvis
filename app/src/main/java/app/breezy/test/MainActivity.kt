@@ -491,7 +491,7 @@ class MainActivity : Activity() {
             })
             addView(row("Your privacy", detail("Actions and the on-phone brain stay on this phone. With Offline hearing on, your voice does too; with Google, it may not. With your own AI key, chat goes to that service. With Open-ended tasks on, so does the text on screens I work with.")))
             addView(row("Last command speed", speedState))
-            addView(row("Credits", detail("Voice: \"Jenny\" (Dioco Jenny TTS dataset), run with Piper and sherpa-onnx. Speech recognition: NVIDIA Parakeet TDT 0.6B v2 (CC BY 4.0) and Silero VAD. Font: Comic Relief (SIL Open Font License).")))
+            addView(row("Credits", detail("Voice: \"Jenny\" (Dioco Jenny TTS dataset), run with Piper and sherpa-onnx. Speech recognition: NVIDIA Parakeet TDT 0.6B v2 (CC BY 4.0) and Silero VAD. Pronunciation: espeak-ng (GPL 3.0). On-phone brain: MediaPipe and Qwen2.5 (Apache 2.0). QR scanning: ZXing (Apache 2.0). Font: Comic Relief (SIL Open Font License). Full list: github.com/kikusuka/breezy-jarvis")))
         }
         return skyPage(page)
     }

@@ -11,8 +11,8 @@ The order to build in. Finish a stage before starting the next. Change it whenev
 ## Next: beta release
 - [ ] Permanent signing key kept as a GitHub secret
 - [ ] Target Android 16 (API 36) and a final app ID
-- [ ] Privacy policy and a licences screen on phone and laptop
-- [ ] Review the GitHub dependency security alerts
+- [x] Privacy policy and a licences screen on phone and laptop (PRIVACY.md, LICENSES.md; website copy still to post)
+- [ ] Review the GitHub dependency security alerts (laptop packages checked: see Known risks; the GitHub page itself not yet seen)
 - [ ] Website pages: Breezy Assistant, and Canary on its own page with warnings
 
 ## Later: more capable
@@ -44,4 +44,5 @@ Quality
 ## Known risks still open
 - Apps are unsigned or signed with a test key.
 - The one-click firewall fix allows the local network on public Wi-Fi too (pairing is still required).
-- Dependency alerts have not been reviewed.
+- espeak-ng data is GPL 3.0 and the project has no licence file yet. Decide this before release.
+- npm reports issues in a packaging tool (tar) used while building the laptop app.
