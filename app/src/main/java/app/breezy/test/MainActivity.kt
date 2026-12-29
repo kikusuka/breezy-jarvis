@@ -7,6 +7,7 @@ import android.text.InputType
 import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -14,6 +15,7 @@ import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
@@ -26,6 +28,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import app.breezy.test.Gestures.Swipe
 
 class MainActivity : Activity() {
     private var voice: Voice? = null
@@ -128,6 +131,69 @@ class MainActivity : Activity() {
         }
     }
 
+    private var downX = 0f
+    private var downY = 0f
+    private var swiped = false
+    private var onFace = false
+    private var onInput = false
+    private var input: View? = null
+
+    private fun within(view: View?, e: MotionEvent): Boolean {
+        if (view == null || !view.isShown) return false
+        val box = Rect()
+        return view.getGlobalVisibleRect(box) && box.contains(e.rawX.toInt(), e.rawY.toInt())
+    }
+
+    // Swipes only move around or start listening. Nothing is sent, deleted or changed by one.
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+            downX = e.rawX
+            downY = e.rawY
+            swiped = false
+            onFace = page == null && within(face, e)
+            onInput = within(input, e)
+        }
+        if (e.actionMasked == MotionEvent.ACTION_UP && !swiped && !bar.isOpen && !onInput) {
+            val d = resources.displayMetrics.density
+            val swipe = Gestures.read((e.rawX - downX) / d, (e.rawY - downY) / d, e.eventTime - e.downTime)
+            if (swipe != null && act(swipe)) {
+                // Stops the finger lifting from also counting as a tap
+                val cancel = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }
+                super.dispatchTouchEvent(cancel)
+                cancel.recycle()
+                return true
+            }
+        }
+        return super.dispatchTouchEvent(e)
+    }
+
+    private var openedBy: Swipe? = null
+
+    /** On Breezy: up to talk, down to clear. On home: left for chats, right for settings. The opposite swipe goes back. */
+    private fun act(swipe: Swipe): Boolean {
+        val away = page != null || settings.visibility == View.VISIBLE
+        if (away) {
+            val back = if (openedBy == Swipe.RIGHT) Swipe.LEFT else Swipe.RIGHT
+            if (swipe != back) return false
+            if (page != null) closePage() else showSettings(false)
+            openedBy = null
+            return true
+        }
+        when {
+            swipe == Swipe.LEFT -> { openedBy = swipe; showChats() }
+            swipe == Swipe.RIGHT -> { openedBy = swipe; showSettings(true) }
+            swipe == Swipe.UP && onFace -> listen()
+            swipe == Swipe.DOWN && onFace -> {
+                voice?.stop()
+                talk.removeAllViews()
+                pending = null
+                arrange()
+            }
+            else -> return false
+        }
+        return true
+    }
+
     /** Big wisp and suggestions at first; once you talk, the chat gets the room. */
     private fun arrange() {
         val started = talk.childCount > 0
@@ -193,9 +259,9 @@ class MainActivity : Activity() {
             setPadding(dp(16), dp(14), dp(16), dp(14))
             setOnClickListener { popup.dismiss(); open() }
         }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
-        item("chats") { showChats() }
+        item("chats") { openedBy = null; showChats() }
         item("action log") { showLog() }
-        item("settings") { showSettings(true) }
+        item("settings") { openedBy = null; showSettings(true) }
         popup.setBackgroundDrawable(rounded(Style.BG, 28))
         popup.elevation = dp(8).toFloat()
         popup.showAsDropDown(anchor, 0, 0, Gravity.END)
@@ -241,6 +307,7 @@ class MainActivity : Activity() {
             isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_SEND
         }
+        this.input = input
         val round = ImageButton(this).apply {
             setImageResource(R.drawable.ic_mic)
             setColorFilter(Style.INK)
@@ -415,6 +482,7 @@ class MainActivity : Activity() {
             addView(row("Hey Breezy in this app", detail("I listen while I'm open"), wakeSwitch))
             addView(row("Hey Breezy everywhere", detail("Home screen and other apps too"), homeSwitch))
             addView(row("Only my voice", voiceState) { myVoice() })
+            addView(row("Swipes", detail("On me: up to talk, down to clear. On home: left for chats, right for settings. Swipe back the other way.")))
             val heads = Switch(this@MainActivity).apply {
                 isChecked = HeadsUp.on(this@MainActivity)
                 setOnCheckedChangeListener { _, on -> HeadsUp.set(this@MainActivity, on); showState() }

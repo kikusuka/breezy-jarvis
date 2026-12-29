@@ -13,6 +13,8 @@
 | AndroidX | Android support | Apache 2.0 |
 | Electron | laptop app | MIT |
 | node-qrcode | QR drawing | MIT |
+| Natural Earth coastlines via world-atlas | news map | public domain |
+| Wikipedia "In the news" | world headlines | CC BY-SA 4.0 |
 | Comic Relief | font | SIL Open Font License 1.1 |
 
 Source code: https://github.com/kikusuka/breezy-jarvis

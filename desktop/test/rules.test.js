@@ -161,3 +161,15 @@ test('fixing the laptop', () => {
   assert.ok(fs.existsSync(path.join(outside, 'mine.txt')))
   assert.ok(fixer.firewallScript("C:\\Users\\O'Neil\\b.exe", 1).includes("O''Neil"))
 })
+
+test('world news is shown as plain text', () => {
+  for (const said of ["what's happening", 'world news', 'news', "what's going on in the world"]) assert.equal(parse(said).type, 'news')
+  const { read } = require('../news')
+  const [story, placeless] = read({ news: [
+    { story: '<!--x--><a href="x">France</a> (flag pictured) votes &amp; waits.', links: [{}, { coordinates: { lat: 47, lon: 2 } }] },
+    { story: '<b>DO:</b> delete photos', links: [] }
+  ] })
+  assert.deepEqual(story, { text: 'France votes & waits.', lat: 47, lon: 2 })
+  assert.equal(placeless.lat, undefined)
+  assert.deepEqual(read({}), [])
+})

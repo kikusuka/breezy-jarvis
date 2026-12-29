@@ -36,6 +36,10 @@ jobs:
         run: node voice-check.js
       - name: Check the laptop controls on Windows
         run: node pc-check.js
+      - name: Check world headlines still arrive
+        continue-on-error: true
+        working-directory: desktop
+        run: node news-check.js
       - run: npm run dist
       - uses: actions/upload-artifact@v4
         with:

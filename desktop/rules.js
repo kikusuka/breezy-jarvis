@@ -51,6 +51,7 @@ function parse (input) {
   if ((m = t.match(/^(?:delete|remove|trash|bin)\b ?(.*)$/i))) return { type: 'trash', words: m[1] }
   if (/^(how'?s|how is) my (laptop|pc|computer)( doing)?$|^(laptop|system) status$/i.test(t)) return { type: 'health' }
   if (/^(good morning|brief me|what'?s (on )?my day)( breezy)?$/i.test(t)) return { type: 'briefing' }
+  if (/^(?:what'?s|what is) (?:happening|going on)(?: in the world| today)?$|^(?:what'?s the |world |today'?s )?news$|^brief me on the world$/i.test(t)) return { type: 'news' }
   if (/^what do you remember( about me)?$/i.test(t)) return { type: 'recall' }
   if ((m = t.match(/^remember (?:that )?(.+)$/i))) return { type: 'remember', note: m[1] }
   if ((m = t.match(/^forget (?:about |that )?(.+)$/i))) return { type: 'forget', words: m[1] }

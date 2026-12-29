@@ -112,7 +112,8 @@ async function send (text) {
   })
   cloud(text, element('p', reply.text), ...files, ...next, ...(reply.confirm ? preview(reply) : []))
   document.body.classList.remove('thinking')
-  if (speaking) talk(reply.text, prefs.voice, prefs.rate)
+  if (reply.news) fly(reply.news)
+  else if (speaking) talk(reply.text, prefs.voice, prefs.rate)
 }
 
 $('mic').addEventListener('click', () => listen($('mic'), (words, problem) => words ? send(words) : cloud('', element('p', problem))))

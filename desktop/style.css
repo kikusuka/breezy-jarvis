@@ -75,3 +75,10 @@ body{display:flex;flex-direction:column;gap:8px;padding:14px 20px 20px}
 #made{align-self:center;font-size:.8rem;color:var(--muted);text-decoration:underline}
 #pairStatus{font-weight:bold;color:#8CC8F0}
 #badge{font-size:.85rem}
+.float.five{left:3%;top:46%;animation-delay:-2.2s}
+#world{width:min(860px,96vw);text-align:center}
+#map{display:block;width:100%;border-radius:24px;background:#8EC3F0}
+#plane{transform:translate(180px,90px);transition:transform 1.6s cubic-bezier(.45,0,.3,1)}
+#plane path{fill:#FFFDF6;stroke:#172440;stroke-width:.7;stroke-linejoin:round}
+#dots circle{fill:#FF9FB0;stroke:#172440;stroke-width:.6}
+#headline{min-height:3.5em;font-size:1.15rem}

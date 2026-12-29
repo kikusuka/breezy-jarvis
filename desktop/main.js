@@ -9,6 +9,7 @@ const { connect, spares } = require('./keys')
 require('./speak')
 const pc = require('./pc')
 const fixer = require('./fixer')
+const { headlines } = require('./news')
 const QRCode = require('qrcode')
 const { createLink, addresses } = require('./link')
 const PORT = 47615
@@ -72,7 +73,7 @@ const history = []
 const instructions = 'You are Breezy, a calm, warm assistant on a laptop. Answer briefly. ' +
   'If the person wants something done on the laptop, reply with only one line starting "DO: " followed by one of: ' +
   'open <app or site>; play <song or video>; search for <words>; find my file <name>; organise <desktop|downloads|documents>; ' +
-  'delete <words in the file names>; undo; volume up; volume down; mute; pause; next song; set brightness <number>; screenshot; lock; shut down; restart; close <app>; open <downloads|documents|pictures>; fix my laptop; fix my internet; clean temp files; empty recycle bin; startup apps; set a timer for <n> <seconds|minutes|hours>; how is my laptop. ' +
+  'delete <words in the file names>; undo; volume up; volume down; mute; pause; next song; set brightness <number>; screenshot; lock; shut down; restart; close <app>; open <downloads|documents|pictures>; fix my laptop; fix my internet; clean temp files; empty recycle bin; startup apps; set a timer for <n> <seconds|minutes|hours>; how is my laptop; world news. ' +
   'Otherwise just answer. You cannot do anything else on the computer, so never claim that you did.'
 
 // Built-in Windows programs that have no Start menu shortcut to find
@@ -279,6 +280,12 @@ async function run (command, text) {
       const day = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
       return { text: `${hello} It's ${day}.\nYour laptop: ${await health()}\n${memory().list()}` }
     }
+    case 'news': {
+      const news = await headlines((url, options) => net.fetch(url, options))
+      return news.length
+        ? { text: "Here's what's happening.\n" + news.map(n => '• ' + n.text).join('\n'), news }
+        : { text: "I couldn't get the headlines. Check your internet and try again." }
+    }
     case 'files': {
       results = await findFiles(command.words, ['desktop', 'documents', 'downloads', 'pictures', 'videos', 'music'].map(n => app.getPath(n)))
       return results.length
@@ -289,7 +296,7 @@ async function run (command, text) {
   }
 }
 
-const aiMay = ['app', 'url', 'timer', 'files', 'organise', 'trash', 'undo', 'health', 'pc', 'fix']
+const aiMay = ['app', 'url', 'timer', 'files', 'organise', 'trash', 'undo', 'health', 'pc', 'fix', 'news']
 
 async function answer (said) {
   const text = String(said).slice(0, 2000)

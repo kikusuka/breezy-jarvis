@@ -20,6 +20,7 @@
     <button class="float two" data-fill="find my file ">find a file</button>
     <button class="float three" data-say="good morning">brief me</button>
     <button class="float four" data-say="fix my laptop">fix my laptop</button>
+    <button class="float five" data-say="what's happening">world news</button>
   </nav>
   <main id="chat" aria-live="polite" hidden></main>
   <img id="wisp" src="images/wisp.png" alt="Breezy. Click to go back to the start.">
@@ -81,8 +82,19 @@
     <div class="foot"><button class="chip" type="button" id="cancel">close</button><button class="send" value="save">save</button></div>
   </form>
 </dialog>
+<dialog id="world" aria-label="world news">
+  <svg id="map" viewBox="0 0 360 180">
+    <image href="images/land.svg" width="360" height="180"/>
+    <g id="dots"></g>
+    <g id="plane"><path d="M13 -5 L-11 -10 L-5 -1 L-11 8 Z M13 -5 L-5 -1"/></g>
+  </svg>
+  <p id="headline" aria-live="polite"></p>
+  <p class="muted"><span id="count"></span> · headlines from Wikipedia (CC BY-SA)</p>
+  <button type="button" class="chip" id="closeWorld">close</button> <button type="button" class="send" id="next">next</button>
+</dialog>
 <script src="voice.js"></script>
 <script src="listen.js"></script>
 <script src="app.js"></script>
+<script src="world.js"></script>
 </body>
 </html>

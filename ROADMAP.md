@@ -7,6 +7,8 @@ The order to build in. Finish a stage before starting the next. Change it whenev
 - [ ] "Fix my laptop" tried on the real laptop
 - [ ] Phone test list: wake word, torch follow-up, play, AI memory, lost phone, heads-ups
 - [ ] Fix whatever those turn up
+- [ ] World news paper plane tried on the real laptop (built ahead of the list, Kiku's choice)
+- [ ] Phone swipes tried on the real phone (built ahead of the list, Kiku's choice)
 
 ## Next: beta release
 - [ ] Permanent signing key kept as a GitHub secret
@@ -21,6 +23,17 @@ The order to build in. Finish a stage before starting the next. Change it whenev
 3. Reminders and routines on both devices
 4. Laptop: more repairs (sound, Bluetooth, updates), each one tested
 5. Phone to laptop: send a file, clipboard
+
+## Design direction: the sky is the app
+Every feature should show up as something in Breezy's sky, not as another menu.
+
+- News: a paper plane over a crayon map (built)
+- Space station: a kite crossing the sky when it is near
+- Laptop health: the weather. Storm when struggling, clear after a fix
+- Phone to laptop: flick something up and it floats down on the other screen
+- Routines: "study time" turns the sky to evening and sets things up, after a yes
+
+A feature is worth keeping if Kiku would use it twice a week, or it makes someone say "wait, show me that".
 
 ## Not doing
 - Payments, banking, password or OTP handling
