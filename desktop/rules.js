@@ -13,6 +13,7 @@ function parse (input) {
   const q = encodeURIComponent
   const daily = routine(t)
   if (daily) return daily
+  if (/^(?:delete|remove|stop|clear|cancel) (?:all )?(?:my |the )?routines$/i.test(t)) return { type: 'routines', clear: true }
   if (!t && /breezy/i.test(input)) return { type: 'say', say: "Yes, I'm here." }
   let m
   const units = { second: 1000, minute: 60000, hour: 3600000 }
@@ -55,7 +56,6 @@ function parse (input) {
   if (/^(good morning|brief me|what'?s (on )?my day)( breezy)?$/i.test(t)) return { type: 'briefing' }
   if (/^(?:what'?s|what is) (?:happening|going on)(?: in the world| today)?$|^(?:what'?s the |world |today'?s )?news$|^brief me on the world$/i.test(t)) return { type: 'news' }
   if (/^(?:what are |show |list )?(?:my )?routines$/i.test(t)) return { type: 'routines' }
-  if (/^(?:delete|remove|stop|clear|cancel) (?:all )?(?:my |the )?routines$/i.test(t)) return { type: 'routines', clear: true }
   if (/^(?:check|scan|look through) (?:all )?(?:my )?files\b|^(?:find|any) (?:junk|useless files)\b|^what (?:can|should) i delete$/i.test(t)) return { type: 'checkup' }
   if (/^what do you remember( about me)?$/i.test(t)) return { type: 'recall' }
   if ((m = t.match(/^remember (?:that )?(.+)$/i))) return { type: 'remember', note: m[1] }
