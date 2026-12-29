@@ -19,7 +19,7 @@ async function locate (feed, fetch) {
   const lost = (feed.news || []).slice(0, 8).filter(n => !(n.links || []).some(l => good(l.coordinates)))
   const names = [...new Set(lost.flatMap(n => (n.links || []).map(nameOf)).filter(t => t && !t.includes('|')))].slice(0, 50)
   if (!names.length) return
-  const url = 'https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&prop=coordinates&colimit=max&titles=' + encodeURIComponent(names.join('|'))
+  const url = 'https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&prop=coordinates&colimit=max&coprimary=all&titles=' + encodeURIComponent(names.join('|'))
   try {
     const reply = await fetch(url, { signal: AbortSignal.timeout(10000), headers: agent })
     if (!reply.ok) return
