@@ -2,6 +2,7 @@
 // ever shown and read aloud, never treated as something you asked for.
 const hosts = ['https://en.wikipedia.org/api/rest_v1/feed/featured/', 'https://api.wikimedia.org/feed/v1/wikipedia/en/featured/']
 
+const agent = { 'Api-User-Agent': 'BreezyAssistant (https://github.com/kikusuka/breezy-jarvis)' }
 const entities = { amp: '&', quot: '"', apos: "'", nbsp: ' ', lt: '<', gt: '>' }
 const plain = html => String(html)
   .replace(/<!--[\s\S]*?-->/g, '')
@@ -10,10 +11,27 @@ const plain = html => String(html)
   .replace(/\s*\([^()]*\bpictured\b[^()]*\)/gi, '')
   .replace(/\s+/g, ' ').trim()
 
+const good = c => c && Math.abs(c.lat) <= 90 && Math.abs(c.lon) <= 180
+const nameOf = l => String(l.titles?.normalized || l.title || '').replace(/_/g, ' ')
+
+/** The feed often leaves places out, so ask Wikipedia about the pages each story links to. */
+async function locate (feed, fetch) {
+  const lost = (feed.news || []).slice(0, 8).filter(n => !(n.links || []).some(l => good(l.coordinates)))
+  const names = [...new Set(lost.flatMap(n => (n.links || []).map(nameOf)).filter(t => t && !t.includes('|')))].slice(0, 50)
+  if (!names.length) return
+  const url = 'https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&prop=coordinates&colimit=max&titles=' + encodeURIComponent(names.join('|'))
+  try {
+    const reply = await fetch(url, { signal: AbortSignal.timeout(10000), headers: agent })
+    if (!reply.ok) return
+    const at = new Map((await reply.json()).query.pages.filter(p => p.coordinates).map(p => [p.title, p.coordinates[0]]))
+    for (const l of lost.flatMap(n => n.links || [])) if (at.has(nameOf(l))) l.coordinates = at.get(nameOf(l))
+  } catch {} // the headlines still get told, the plane just stays put
+}
+
 /** Up to five stories, each with a place when Wikipedia gives one. */
 function read (feed) {
   return (Array.isArray(feed?.news) ? feed.news : []).map(item => {
-    const at = (item.links || []).map(l => l.coordinates).find(c => c && Math.abs(c.lat) <= 90 && Math.abs(c.lon) <= 180)
+    const at = (item.links || []).map(l => l.coordinates).find(good)
     return { text: plain(item.story || '').slice(0, 300), ...(at ? { lat: at.lat, lon: at.lon } : {}) }
   }).filter(s => s.text).slice(0, 5)
 }
@@ -22,12 +40,15 @@ async function headlines (fetch, now = new Date()) {
   const day = now.toISOString().slice(0, 10).replace(/-/g, '/')
   for (const host of hosts) {
     try {
-      const reply = await fetch(host + day, { signal: AbortSignal.timeout(15000), headers: { 'Api-User-Agent': 'BreezyAssistant (https://github.com/kikusuka/breezy-jarvis)' } })
-      const stories = reply.ok ? read(await reply.json()) : []
+      const reply = await fetch(host + day, { signal: AbortSignal.timeout(15000), headers: agent })
+      if (!reply.ok) continue
+      const feed = await reply.json()
+      await locate(feed, fetch)
+      const stories = read(feed)
       if (stories.length) return stories
     } catch {}
   }
   return []
 }
 
-module.exports = { headlines, read }
+module.exports = { headlines, read, locate }

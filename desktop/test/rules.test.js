@@ -173,3 +173,10 @@ test('world news is shown as plain text', () => {
   assert.equal(placeless.lat, undefined)
   assert.deepEqual(read({}), [])
 })
+
+test('missing places are looked up', async () => {
+  const { read, locate } = require('../news')
+  const feed = { news: [{ story: 'Talks in France.', links: [{ titles: { normalized: 'France' } }] }] }
+  await locate(feed, async () => ({ ok: true, json: async () => ({ query: { pages: [{ title: 'France', coordinates: [{ lat: 47, lon: 2 }] }] } }) }))
+  assert.equal(read(feed)[0].lat, 47)
+})
