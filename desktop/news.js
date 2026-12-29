@@ -2,7 +2,8 @@
 // ever shown and read aloud, never treated as something you asked for.
 const hosts = ['https://en.wikipedia.org/api/rest_v1/feed/featured/', 'https://api.wikimedia.org/feed/v1/wikipedia/en/featured/']
 
-const agent = { 'Api-User-Agent': 'BreezyAssistant (https://github.com/kikusuka/breezy-jarvis)' }
+const who = 'BreezyAssistant/0.15 (https://github.com/kikusuka/breezy-jarvis)'
+const agent = { 'User-Agent': who, 'Api-User-Agent': who }
 const entities = { amp: '&', quot: '"', apos: "'", nbsp: ' ', lt: '<', gt: '>' }
 const plain = html => String(html)
   .replace(/<!--[\s\S]*?-->/g, '')
@@ -51,4 +52,4 @@ async function headlines (fetch, now = new Date()) {
   return []
 }
 
-module.exports = { headlines, read, locate }
+module.exports = { headlines, read, locate, agent }
