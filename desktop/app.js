@@ -173,6 +173,12 @@ $('keys').addEventListener('submit', async e => {
   if (!problem) $('settings').close()
 })
 
+window.breezy.onWeather(why => {
+  document.body.classList.toggle('stormy', why.length > 0)
+  $('storm').hidden = !why.length
+  $('storm').textContent = why.length ? `🌧 It's stormy: ${why.join(', ')}. Tap to check.` : ''
+})
+
 window.breezy.onNotice(text => { cloud('', element('p', text)); star('', text) })
 window.breezy.onSummoned(() => $('box').focus())
 

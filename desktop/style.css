@@ -82,3 +82,11 @@ body{display:flex;flex-direction:column;gap:8px;padding:14px 20px 20px}
 #plane path{fill:#FFFDF6;stroke:#172440;stroke-width:.7;stroke-linejoin:round}
 #dots circle{fill:#FF9FB0;stroke:#172440;stroke-width:.6}
 #headline{min-height:3.5em;font-size:1.15rem}
+/* Laptop weather: two layers of falling streaks and a dimmer sky. No flashing. */
+#rain{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:0;transition:opacity 2s;
+  background-color:rgba(30,40,70,.35);
+  background-image:repeating-linear-gradient(105deg,transparent 0 34px,rgba(205,225,255,.45) 34px 35px,transparent 35px 71px);background-size:200px 200px}
+body.stormy #rain{opacity:1;animation:pour 1s steps(6) infinite}
+@keyframes pour{to{background-position:-18px 68px}}
+#storm{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:5;border:0;border-radius:24px;padding:8px 18px;background:var(--cloud);color:var(--ink);font:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){body.stormy #rain{animation:none}}

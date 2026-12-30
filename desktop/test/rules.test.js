@@ -209,3 +209,9 @@ test('the file check keeps one copy of everything', async () => {
   assert.equal(junk.length, 1)
   fs.rmSync(dir, { recursive: true })
 })
+
+test('the sky is only stormy when something is wrong', () => {
+  const { reasons } = require('../weather')
+  assert.deepEqual(reasons({ cpu: 0.3, memory: 0.6, disk: 0.4 }), [])
+  assert.equal(reasons({ cpu: 0.95, memory: 0.95, disk: 0.01 }).length, 3)
+})

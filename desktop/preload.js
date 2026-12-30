@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('breezy', {
   prefs: () => ipcRenderer.invoke('prefs'),
   setPrefs: values => ipcRenderer.invoke('set-prefs', values),
   openResult: (index, name) => ipcRenderer.invoke('open-result', index, name),
+  onWeather: show => ipcRenderer.on('weather', (_, why) => show(why)),
   onNotice: show => ipcRenderer.on('notice', (_, text) => show(text)),
   onHidden: show => ipcRenderer.on('hidden', () => show()),
   onSummoned: show => ipcRenderer.on('summoned', () => show()),

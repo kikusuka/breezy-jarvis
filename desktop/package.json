@@ -1,7 +1,7 @@
 {
   "name": "breezy-assistant",
   "productName": "Breezy Assistant",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "description": "Breezy Assistant for laptops",
   "author": "Breezy",
   "main": "main.js",
