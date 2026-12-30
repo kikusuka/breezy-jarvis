@@ -88,4 +88,5 @@ body{display:flex;flex-direction:column;gap:8px;padding:14px 20px 20px}
 body.stormy #rain{opacity:1}
 /* A struggling laptop gets a still sky: moving pictures are drawn by the processor here */
 body.stormy *{animation:none !important}
+@media (max-width:1200px){#storm{top:auto!important;bottom:104px;max-width:92vw;width:max-content}}
 #storm{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:5;border:0;border-radius:24px;padding:8px 18px;background:var(--cloud);color:var(--ink);font:inherit;cursor:pointer}

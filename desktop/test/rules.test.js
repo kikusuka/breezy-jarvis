@@ -229,3 +229,10 @@ test('plain volume requests never need the AI', () => {
   assert.equal(parse('turn the volume up on my laptop').action, 'louder')
   assert.equal(parse('lower the volume on my mobile').type, 'say')
 })
+
+test('a failed control says why', () => {
+  const { reason } = require('../pc')
+  assert.match(reason({ killed: true }), /too busy/)
+  assert.match(reason({ errors: '\nAccess is denied.\nat line 1' }), /Access is denied/)
+  assert.match(reason({ code: 1 }), /\(1\)/)
+})

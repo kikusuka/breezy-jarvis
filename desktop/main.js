@@ -262,8 +262,9 @@ async function control ({ action, level, name, folder }) {
     else if (action === 'cancel') await pc.cancelShutdown()
     else await pc.media(action)
     return { text: action === 'cancel' ? 'Cancelled.' : 'Done.' }
-  } catch {
-    return { text: action === 'brightness' ? "This screen doesn't let me change its brightness." : action === 'cancel' ? 'There was nothing to cancel.' : "Windows didn't let me do that." }
+  } catch (e) {
+    console.error(e)
+    return { text: action === 'brightness' && !e.killed ? "This screen doesn't let me change its brightness." : action === 'cancel' && !e.killed ? 'There was nothing to cancel.' : pc.reason(e) }
   }
 }
 
