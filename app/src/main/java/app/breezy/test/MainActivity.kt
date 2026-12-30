@@ -6,6 +6,7 @@ import android.app.AlertDialog
 import android.text.InputType
 import android.app.NotificationManager
 import android.content.Intent
+import android.app.role.RoleManager
 import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.net.Uri
@@ -107,6 +108,7 @@ class MainActivity : Activity() {
         actions = Actions(this) {
             requestPermissions(arrayOf(Manifest.permission.ANSWER_PHONE_CALLS), 2)
         }
+        if (intent.getBooleanExtra("screen_calls", false)) askToScreenCalls()
         home = buildHome()
         settings = buildSettings().apply { visibility = View.GONE }
         root = FrameLayout(this).apply {
@@ -137,6 +139,22 @@ class MainActivity : Activity() {
     private var onFace = false
     private var onInput = false
     private var input: View? = null
+
+    private fun askToScreenCalls() {
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 5)
+        }
+        if (Build.VERSION.SDK_INT < 29) return
+        val roles = getSystemService(RoleManager::class.java)
+        if (!roles.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)) {
+            startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING), 8)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra("screen_calls", false)) askToScreenCalls()
+    }
 
     private fun within(view: View?, e: MotionEvent): Boolean {
         if (view == null || !view.isShown) return false
@@ -534,6 +552,7 @@ class MainActivity : Activity() {
             addView(row("Calendar", calendarState!!) {
                 requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), 6)
             })
+            addView(row("Call rules", detail("Say: only let amma's calls through for an hour")) { askToScreenCalls() })
             addView(row("Contacts", contactState) {
                 requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 5)
             })

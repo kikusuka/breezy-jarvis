@@ -41,7 +41,7 @@ object Assistant {
             }
             return
         }
-        Routines.answer(context, said)?.let {
+        (CallRules.answer(context, said) ?: Routines.answer(context, said))?.let {
             Trail.add(it)
             answer(it)
             return

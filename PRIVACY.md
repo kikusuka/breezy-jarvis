@@ -15,6 +15,7 @@ Your settings, the notes you ask Breezy to remember, chat and action history (ph
 - **Phone and laptop link:** messages go directly between your two devices over your local network, encrypted.
 - **Downloads and checks:** speech and brain models are downloaded from their hosts, and "fix my laptop" looks up www.microsoft.com to see if you're online.
 - **World news (laptop):** when you ask, Breezy fetches the day's headlines from Wikipedia. Wikipedia sees your internet address, as with any visit.
+- **Call rules (phone):** caller numbers are checked on the phone against the people you named. They are not sent anywhere.
 - **Things you ask for:** opening a website, search, video, map, call or message hands it to that app or service.
 
 ## Permissions
