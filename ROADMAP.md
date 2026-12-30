@@ -12,7 +12,7 @@ The order to build in. Finish a stage before starting the next. Change it whenev
 - [ ] Daily routines tried on both devices (built ahead of the list, Kiku's choice)
 - [ ] Laptop file check-up tried on real files (built ahead of the list, Kiku's choice)
 - [ ] Locked phone: only "I lost my phone" works (check on the real phone, and in Canary)
-- [ ] "Hey Breezy" does not listen with the screen off, so a lost phone with a dark screen cannot hear you (decide: battery cost)
+- [ ] "Listen with screen off" switch: check it hears you on a dark, locked phone, and measure battery over a day
 - [ ] Call rules tried with real calls (built ahead of the list, Kiku's choice). Check Play Store rules for call screening before release
 
 ## Next: beta release

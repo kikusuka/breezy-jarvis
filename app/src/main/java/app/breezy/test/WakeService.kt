@@ -15,6 +15,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.view.Gravity
 import android.view.WindowManager
 
@@ -33,6 +34,9 @@ class WakeService : Service() {
     private var voice: Voice? = null
     private var barShown = false
     private var screenOn = true
+    private var awake: PowerManager.WakeLock? = null
+    /** Off unless you turn it on: the mic then stays on with the screen dark. */
+    private val dark get() = getSharedPreferences("wake", MODE_PRIVATE).getBoolean("dark", false)
     private val resumeLater = Runnable { resume() }
 
     private val watch = object : Runnable {
@@ -56,7 +60,19 @@ class WakeService : Service() {
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             screenOn = intent.action == Intent.ACTION_SCREEN_ON
-            if (screenOn) resume() else { bar.rest(); pause() }
+            if (screenOn) {
+                release()
+                resume()
+            } else {
+                bar.rest()
+                pause()
+                if (dark) {
+                    // the processor has to stay up to hear anything
+                    awake = getSystemService(PowerManager::class.java)
+                        .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "breezy:dark").apply { acquire(12 * 60 * 60_000L) }
+                    resume()
+                }
+            }
         }
     }
 
@@ -131,7 +147,7 @@ class WakeService : Service() {
         getSystemService(NotificationManager::class.java).notify(1, note(text))
 
     fun resume() {
-        if (!appVisible && screenOn && (!barShown || bar.isResting)) wake.start()
+        if (!appVisible && (screenOn || dark) && (!barShown || bar.isResting)) wake.start()
     }
 
     fun pause() {
@@ -140,7 +156,7 @@ class WakeService : Service() {
     }
 
     private fun show() {
-        if (appVisible || !screenOn) return
+        if (appVisible || (!screenOn && !dark)) return
         if (barShown) {
             voice?.stop()
             bar.wakeUp()
@@ -174,9 +190,15 @@ class WakeService : Service() {
         main.postDelayed(resumeLater, 1500)
     }
 
+    private fun release() {
+        awake?.let { if (it.isHeld) it.release() }
+        awake = null
+    }
+
     override fun onDestroy() {
         instance = null
         unregisterReceiver(screen)
+        release()
         main.removeCallbacks(watch)
         bar.close()
         pause()

@@ -500,6 +500,14 @@ class MainActivity : Activity() {
             addView(row("Hey Breezy in this app", detail("I listen while I'm open"), wakeSwitch))
             addView(row("Hey Breezy everywhere", detail("Home screen and other apps too"), homeSwitch))
             addView(row("Only my voice", voiceState) { myVoice() })
+            val wakePrefs = getSharedPreferences("wake", MODE_PRIVATE)
+            fun darkText() = if (wakePrefs.getBoolean("dark", false)) "On. Uses more battery. Tap to turn off."
+                else "Off. Turn on so I can hear you when the screen is dark."
+            val darkState = detail(darkText())
+            addView(row("Listen with screen off", darkState) {
+                wakePrefs.edit().putBoolean("dark", !wakePrefs.getBoolean("dark", false)).apply()
+                darkState.text = darkText()
+            })
             addView(row("Swipes", detail("On me: up to talk, down to clear. On home: left for chats, right for settings. Swipe back the other way.")))
             val heads = Switch(this@MainActivity).apply {
                 isChecked = HeadsUp.on(this@MainActivity)
