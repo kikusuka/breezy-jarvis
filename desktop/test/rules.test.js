@@ -215,3 +215,10 @@ test('the sky is only stormy when something is wrong', () => {
   assert.deepEqual(reasons({ cpu: 0.3, memory: 0.6, disk: 0.4 }), [])
   assert.equal(reasons({ cpu: 0.95, memory: 0.95, disk: 0.01 }).length, 3)
 })
+
+test('fixing what is wrong', () => {
+  assert.equal(parse("fix what's wrong").action, 'diagnose')
+  assert.equal(parse('fix my sound').action, 'sound')
+  assert.equal(parse('fix bluetooth').action, 'bluetooth')
+  assert.ok(require('../fixer').restartScript('sound').endsWith('Restart-Service -Name Audiosrv -Force'))
+})

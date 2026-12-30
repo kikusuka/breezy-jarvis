@@ -20,6 +20,15 @@ const hogs = async () => list(await powershell(
 const startups = async () => list(await powershell(
   '@(Get-CimInstance Win32_StartupCommand | Select-Object -ExpandProperty Name) | ConvertTo-Json -Compress'))
 
+/** The programs keeping the processor busy, measured over two seconds. */
+const busy = async () => list(await powershell(
+  `$a = @{}; Get-Process | ForEach-Object { $a[$_.Id] = $_.CPU }; Start-Sleep -Seconds 2
+$cores = [Environment]::ProcessorCount
+@(Get-Process | Where-Object { $a.ContainsKey($_.Id) -and $_.CPU } | ForEach-Object { [pscustomobject]@{ n = $_.ProcessName; s = $_.CPU - $a[$_.Id] } } | Group-Object n | ForEach-Object { [pscustomobject]@{ name = $_.Name; percent = [int](($_.Group | Measure-Object s -Sum).Sum / 2 / $cores * 100) } } | Sort-Object percent -Descending | Select-Object -First 3) | ConvertTo-Json -Compress`))
+
+// Parts of Windows, and Breezy itself: never offered for closing
+const keep = /^(system|idle|registry|memory compression|explorer|svchost|dwm|msmpeng|csrss|wininit|winlogon|services|lsass|audiodg|powershell|breezy assistant|electron)$/i
+
 /** Temporary files older than two days. Links are never followed, so nothing outside the folder is touched. */
 function oldTemp (folder = os.tmpdir(), now = Date.now()) {
   const found = []
@@ -63,9 +72,17 @@ async function diagnose () {
   try { top = await hogs() } catch {}
   if (free / total < 0.2) {
     problems.push(`Memory is nearly full: ${gb(free)} of ${gb(total)} GB free. Biggest: ${top.slice(0, 3).map(h => `${h.name} ${gb(h.mb * 1024 ** 2)} GB`).join(', ')}.`)
-    const closable = top.find(h => !/^(system|idle|registry|memory compression|explorer|svchost|dwm|msmpeng|breezy assistant|electron)$/i.test(h.name))
+    const closable = top.find(h => !keep.test(h.name))
     if (closable) suggest.push('close ' + closable.name)
   }
+  try {
+    const working = (await busy()).filter(b => b.percent >= 25)
+    if (working.length) {
+      problems.push(`The processor is busy: ${working.map(b => `${b.name} ${b.percent}%`).join(', ')}.`)
+      const closable = working.find(b => !keep.test(b.name))
+      if (closable && !suggest.includes('close ' + closable.name)) suggest.push('close ' + closable.name)
+    }
+  } catch {}
   try {
     const disk = await fs.promises.statfs(os.homedir())
     if (disk.bavail / disk.blocks < 0.1) {
@@ -107,11 +124,16 @@ New-NetFirewallRule -DisplayName 'Breezy Assistant phone link' -Direction Inboun
 }
 
 // Windows shows its own "allow changes?" box. Saying no changes nothing.
-const openFirewall = (program, port) => {
-  const inner = Buffer.from(firewallScript(program, port), 'utf16le').toString('base64')
+const asAdmin = script => {
+  const inner = Buffer.from(script, 'utf16le').toString('base64')
   return powershell(`$ErrorActionPreference = 'Stop'
 $p = Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList '-NoProfile','-EncodedCommand','${inner}'
 if ($p.ExitCode -ne 0) { exit 1 }`)
 }
+const openFirewall = (program, port) => asAdmin(firewallScript(program, port))
 
-module.exports = { diagnose, hogs, startups, oldTemp, remove, fixInternet, pages, emptyBin, firewallScript, openFirewall, powershell }
+const services = { sound: 'Audiosrv', bluetooth: 'bthserv' }
+const restartScript = what => `$ErrorActionPreference = 'Stop'\nRestart-Service -Name ${services[what]} -Force`
+const restartService = what => asAdmin(restartScript(what))
+
+module.exports = { busy, restartScript, restartService, diagnose, hogs, startups, oldTemp, remove, fixInternet, pages, emptyBin, firewallScript, openFirewall, powershell }

@@ -7,6 +7,8 @@ async function check () {
   const fixer = require('./fixer')
   if (!(await fixer.hogs()).length) throw new Error('Could not see memory use')
   await fixer.startups()
+  const busy = await fixer.busy()
+  if (!Array.isArray(busy) || !busy.length || !('percent' in busy[0])) throw new Error('Could not measure the processor')
   console.log((await fixer.diagnose()).text)
   // The build machine is an administrator, so the firewall rule can be made and checked for real
   await fixer.powershell(fixer.firewallScript(process.execPath, 47615))

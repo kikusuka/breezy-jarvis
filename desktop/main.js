@@ -176,6 +176,13 @@ async function confirmJob (id, yes) {
     const { count, bytes } = fixer.remove(job.items)
     return { text: `Cleared ${count} old temporary files, ${(bytes / 1024 ** 3).toFixed(1)} GB. Anything in use was left alone.` }
   }
+  if (job.kind === 'service') {
+    const what = job.items[0]
+    try {
+      await fixer.restartService(what)
+      return { text: `Restarted ${what === 'sound' ? 'the sound system' : 'Bluetooth'}. Try it now.`, suggest: [`open ${what} settings`] }
+    } catch { return { text: "I couldn't restart it, or you said no to Windows.", suggest: [`open ${what} settings`] } }
+  }
   if (job.kind === 'bin') {
     try { await fixer.emptyBin(); return { text: 'The Recycle Bin is empty.' } } catch { return { text: "I couldn't empty it. It may already be empty." } }
   }
@@ -207,6 +214,7 @@ async function mend ({ action, page }) {
     const size = (files.reduce((n, f) => n + f.size, 0) / 1024 ** 3).toFixed(1)
     return ask('temp', files, `Permanently delete ${files.length} temporary files older than two days (${size} GB)?`, ['Only your temporary folder. Your own files are not in it.'])
   }
+  if (action === 'sound' || action === 'bluetooth') return ask('service', [action], `Restart ${action === 'sound' ? 'the sound system' : 'Bluetooth'}? It cuts out for a few seconds.`, ['Windows will ask you to allow it.'])
   return ask('bin', [], 'Empty the Recycle Bin? Those files are gone for good.', ['This cannot be undone.'])
 }
 
@@ -335,7 +343,7 @@ const phoneKey = () => {
 }
 
 // Things that can lose work need their own switch, which only the laptop can flip
-const risky = c => c && ['trash', 'organise', 'undo', 'checkup'].includes(c.type) || (c?.type === 'fix' && ['temp', 'bin'].includes(c.action)) || (c?.type === 'pc' && ['close', 'shutdown', 'restart'].includes(c.action))
+const risky = c => c && ['trash', 'organise', 'undo', 'checkup'].includes(c.type) || (c?.type === 'fix' && ['temp', 'bin', 'sound', 'bluetooth'].includes(c.action)) || (c?.type === 'pc' && ['close', 'shutdown', 'restart'].includes(c.action))
 let fromPhone = false
 
 async function phoneAsked (request) {

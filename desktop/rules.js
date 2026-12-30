@@ -32,7 +32,9 @@ function parse (input) {
   if (/^empty (?:my |the )?(?:recycle )?bin$/i.test(t)) return fix('bin')
   if (/^fix (?:my |the )?(?:internet|wi-?fi|network|connection)$|^(?:i have )?no internet$/i.test(t)) return fix('internet')
   if ((m = t.match(/^(?:open )?(?:the )?(startup|storage|network|sound|update|bluetooth)(?: apps| settings)?$/i)) && /^open|apps|settings/i.test(t)) return { type: 'fix', action: 'page', page: m[1].toLowerCase() }
-  if (/^(?:fix (?:my |the )?sound|(?:i have )?no sound)$/i.test(t)) return { type: 'fix', action: 'page', page: 'sound' }
+  if (/^(?:fix (?:my |the )?sound|(?:i have )?no sound)$/i.test(t)) return fix('sound')
+  if (/^fix (?:my |the )?bluetooth$|^bluetooth (?:is not|isn'?t) working$/i.test(t)) return fix('bluetooth')
+  if (/^(?:fix|check) (?:what'?s|what is) wrong(?: with (?:my |the )?(?:laptop|pc|computer))?$|^what'?s wrong with (?:my |the )?(?:laptop|pc|computer)$/i.test(t)) return fix('diagnose')
   if (/^(volume up|louder|turn (it|the volume|volume) up|turn up (the )?volume|increase (the )?volume)$/i.test(t)) return pc('louder')
   if (/^(volume down|quieter|turn (it|the volume|volume) down|turn down (the )?volume|(lower|decrease) (the )?volume)$/i.test(t)) return pc('quieter')
   if (/^(un)?mute( it| the (volume|sound))?$/i.test(t)) return pc('mute')

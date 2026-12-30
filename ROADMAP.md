@@ -4,7 +4,7 @@ The order to build in. Finish a stage before starting the next. Change it whenev
 
 ## Now: make what exists work (no new features)
 - [ ] Phone and laptop link on the real devices
-- [ ] "Fix my laptop" tried on the real laptop
+- [ ] "Fix my laptop" tried on the real laptop, including busy processor, sound and Bluetooth restarts
 - [ ] Phone test list: wake word, torch follow-up, play, AI memory, lost phone, heads-ups
 - [ ] Fix whatever those turn up
 - [ ] World news paper plane tried on the real laptop (built ahead of the list, Kiku's choice)
