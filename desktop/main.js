@@ -62,7 +62,15 @@ function togglePop () {
 
 function showPop () {
   const { workArea: a } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
-  pop.setBounds({ x: Math.round(a.x + (a.width - 640) / 2), y: a.y + a.height - 490, width: 640, height: 480 })
+  // Out of the way of what you're typing: the top right corner unless you choose otherwise
+  const at = prefs().popAt
+  const width = at === 'corner' ? 500 : 640
+  pop.setBounds({
+    x: Math.round(at === 'corner' ? a.x + a.width - width - 8 : a.x + (a.width - width) / 2),
+    y: at === 'bottom' ? a.y + a.height - 490 : a.y + 8,
+    width,
+    height: 480
+  })
   pop.show()
   pop.focus()
   pop.webContents.send('summoned')
@@ -481,6 +489,7 @@ const prefs = () => {
     sky: ['day', 'evening', 'night'].includes(s.sky) ? s.sky : 'auto',
     voice: s.voice || '',
     rate: s.rate >= 0.6 && s.rate <= 1.6 ? s.rate : 1,
+    popAt: ['top', 'bottom'].includes(s.popAt) ? s.popAt : 'corner',
     shortcut: shortcutChoices.includes(s.shortcut) ? s.shortcut : shortcutChoices[0],
     startup: !!s.startup,
     speaking: s.speaking !== false
@@ -522,6 +531,7 @@ ipcMain.handle('set-prefs', (_, v) => {
     voice: String(v.voice || '').slice(0, 200),
     rate: Number(v.rate),
     shortcut: String(v.shortcut),
+    popAt: String(v.popAt),
     startup: !!v.startup
   })
   const now = prefs()

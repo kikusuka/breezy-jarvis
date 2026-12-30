@@ -139,7 +139,7 @@ document.querySelectorAll('[role=tab]').forEach(tab => tab.addEventListener('cli
 $('gear').addEventListener('click', async () => {
   const s = await window.breezy.settings()
   prefs = await window.breezy.prefs()
-  for (const id of ['name', 'sky', 'rate', 'shortcut']) $(id).value = prefs[id]
+  for (const id of ['name', 'sky', 'rate', 'shortcut', 'popAt']) $(id).value = prefs[id]
   $('startup').checked = prefs.startup
   listVoices()
   $('voicePick').value = prefs.voice
@@ -159,7 +159,7 @@ $('keys').addEventListener('submit', async e => {
   e.preventDefault()
   let problem = await window.breezy.setPrefs({
     name: $('name').value, sky: $('sky').value, voice: $('voicePick').value,
-    rate: Number($('rate').value), shortcut: $('shortcut').value, startup: $('startup').checked
+    rate: Number($('rate').value), shortcut: $('shortcut').value, popAt: $('popAt').value, startup: $('startup').checked
   })
   prefs = await window.breezy.prefs()
   look()

@@ -19,6 +19,7 @@ async function summoned () {
   prefs = await window.breezy.prefs()
   const hour = new Date().getHours()
   document.documentElement.dataset.sky = prefs.sky !== 'auto' ? prefs.sky : hour >= 6 && hour < 17 ? 'day' : hour >= 17 && hour < 20 ? 'evening' : 'night'
+  document.documentElement.dataset.place = prefs.popAt
   $('box').focus()
 }
 
