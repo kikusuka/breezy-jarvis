@@ -15,20 +15,19 @@ body{--cloud:rgba(255,253,246,.95);--ink:#172440}
 :root[data-sky=evening] body,:root[data-sky=night] body{--cloud:rgba(46,68,122,.95);--ink:#F3ECE0}
 header{display:flex;align-items:center;gap:8px}
 #stars{margin-right:auto;display:flex;gap:2px}
-.star{font-size:1.3rem;color:#FFE59A;text-shadow:0 0 8px #C99A2E;padding:2px 6px;animation:twinkle 2.8s ease-in-out infinite}
-.star:nth-child(even){animation-delay:1.4s;font-size:1rem}
+.star{font-size:1.3rem;color:#FFE59A;text-shadow:0 0 8px #C99A2E;padding:2px 6px}
+.star:nth-child(even){font-size:1rem}
 .puff{background:var(--cloud);color:var(--ink);border-radius:30px;padding:8px 18px}
 h1{margin:0;text-align:center;font-size:2rem}
 #said{text-align:center;min-height:1.4em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:none}
 body:not(.home) h1{display:none}
 #stage{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px}
-#wisp{width:210px;flex:none;cursor:pointer;animation:bob 3.2s ease-in-out infinite}
+#wisp{width:210px;flex:none;cursor:pointer;animation:bob 3.2s steps(12) infinite}
 body:not(.home) #wisp{width:130px}
 body.thinking #wisp{animation:sway 1.6s ease-in-out infinite}
 @keyframes bob{50%{transform:translateY(-12px)}}
 @keyframes sway{25%{transform:rotate(-9deg)}75%{transform:rotate(9deg)}}
 @keyframes twinkle{50%{opacity:.45}}
-@keyframes drift{50%{transform:translate(8px,-10px)}}
 @keyframes grow{from{transform:scale(.6);opacity:0}}
 /* A cloud: a soft pill with two bumps on top and a little puff pointing at Breezy */
 #chat,.float{position:relative;background:var(--cloud);color:var(--ink);box-shadow:0 8px 22px rgba(20,40,90,.16)}
@@ -36,11 +35,11 @@ body.thinking #wisp{animation:sway 1.6s ease-in-out infinite}
 #chat p{margin:0 0 8px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:1.15rem}
 nav{display:contents}
 body:not(.home) nav{display:none}
-.float{position:absolute;border-radius:60px;padding:22px 30px;font-size:1.05rem;animation:drift 6s ease-in-out infinite}
+.float{position:absolute;border-radius:60px;padding:22px 30px;font-size:1.05rem}
 .float::before,.float::after{content:'';position:absolute;background:var(--cloud);border-radius:50%;z-index:-1}
 .float::before{width:56px;height:56px;left:24%;top:-22px}
 .float::after{width:40px;height:40px;right:22%;top:-13px}
-.float:hover{filter:brightness(1.08);animation-play-state:paused}
+.float:hover{filter:brightness(1.08)}
 .one{left:9%;top:16%}.two{right:10%;top:10%;animation-delay:-1.5s}.three{left:14%;bottom:14%;animation-delay:-3s}.four{right:13%;bottom:18%;animation-delay:-4.5s}
 .tags{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0 14px}
 .tag{background:#BFE0F8;color:#172440;border-radius:14px;padding:6px 12px;font-size:.85rem;overflow-wrap:anywhere;animation:grow .3s backwards}

@@ -5,6 +5,7 @@ The order to build in. Finish a stage before starting the next. Change it whenev
 ## Now: make what exists work (no new features)
 - [x] Phone and laptop link on the real devices (30 Dec)
 - [ ] Find why the AI service often times out (seen on both, 30 Dec)
+- [ ] Check 0.19.0 feels lighter: fix my laptop, clean temp files, pop-up shortcut, voice after 3 quiet minutes
 - [ ] Check Breezy's own processor use on the real laptop after the still-rain fix
 - [ ] "Fix my laptop" tried on the real laptop, including busy processor, sound and Bluetooth restarts
 - [ ] Phone test list: wake word, torch follow-up, play, AI memory, lost phone, heads-ups

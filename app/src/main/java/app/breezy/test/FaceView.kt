@@ -42,7 +42,12 @@ class FaceView(context: Context) : View(context) {
     private val clock = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = 1000
         repeatCount = ValueAnimator.INFINITE
-        addUpdateListener { invalidate() }
+        // At rest, 30 pictures a second is plenty and leaves the phone cooler
+        var drawn = 0L
+        addUpdateListener {
+            val now = SystemClock.uptimeMillis()
+            if ((mood != Mood.IDLE && mood != Mood.OFF) || now - drawn >= 32) { drawn = now; invalidate() }
+        }
     }
 
     override fun onVisibilityAggregated(isVisible: Boolean) {

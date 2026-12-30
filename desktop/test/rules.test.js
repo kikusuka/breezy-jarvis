@@ -139,7 +139,7 @@ test('typos in find', () => {
   assert.equal(parse('find my file nammed breezy.png').words, 'breezy.png')
 })
 
-test('fixing the laptop', () => {
+test('fixing the laptop', async () => {
   for (const said of ['fix my laptop', 'why is my laptop so slow', 'hey breezy my pc is slow']) assert.equal(parse(said).action, 'diagnose', said)
   assert.equal(parse('clean temp files').action, 'temp')
   assert.equal(parse('empty the recycle bin').action, 'bin')
@@ -154,10 +154,10 @@ test('fixing the laptop', () => {
   fs.writeFileSync(path.join(outside, 'mine.txt'), 'x')
   fs.writeFileSync(path.join(dir, 'old.tmp'), 'x')
   fs.symlinkSync(outside, path.join(dir, 'link'), 'junction')
-  assert.equal(fixer.oldTemp(dir).length, 0) // too new
-  const old = fixer.oldTemp(dir, Date.now() + 3 * 86400000)
+  assert.equal((await fixer.oldTemp(dir)).length, 0) // too new
+  const old = await fixer.oldTemp(dir, Date.now() + 3 * 86400000)
   assert.deepEqual(old.map(f => path.basename(f.path)), ['old.tmp'])
-  assert.equal(fixer.remove(old).count, 1)
+  assert.equal((await fixer.remove(old)).count, 1)
   assert.ok(fs.existsSync(path.join(outside, 'mine.txt')))
   assert.ok(fixer.firewallScript("C:\\Users\\O'Neil\\b.exe", 1).includes("O''Neil"))
 })

@@ -95,7 +95,8 @@ async function send (text) {
   if (!text.trim()) return
   const mine = ++latest
   document.body.classList.add('thinking')
-  cloud(text, element('p', '. . .'))
+  const slow = /fix|wrong|diagnose/i.test(text) ? 'Checking your laptop, about ten seconds…' : /files|news|happening/i.test(text) ? 'Looking…' : '. . .'
+  cloud(text, element('p', slow))
   const reply = await window.breezy.say(text)
   star(text, reply.text)
   if (mine !== latest) return

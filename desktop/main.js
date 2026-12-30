@@ -42,12 +42,25 @@ function makePop () {
   pop.webContents.on('will-navigate', e => e.preventDefault())
   pop.loadFile(path.join(__dirname, 'pop.html'))
   pop.on('blur', () => pop.hide())
-  pop.on('hide', () => pop.webContents.send('hidden'))
+  pop.on('hide', () => {
+    pop.webContents.send('hidden')
+    // a second window costs memory, so let it go after five quiet minutes
+    clearTimeout(popRest)
+    popRest = setTimeout(() => { pop?.destroy(); pop = null }, 5 * 60000)
+  })
   pop.on('close', e => { if (!quitting) { e.preventDefault(); pop.hide() } })
 }
 
+let popRest = null
 function togglePop () {
-  if (pop.isVisible()) return pop.hide()
+  if (pop?.isVisible()) return pop.hide()
+  clearTimeout(popRest)
+  if (pop) return showPop()
+  makePop()
+  pop.webContents.once('did-finish-load', showPop)
+}
+
+function showPop () {
   const { workArea: a } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
   pop.setBounds({ x: Math.round(a.x + (a.width - 640) / 2), y: a.y + a.height - 490, width: 640, height: 480 })
   pop.show()
@@ -55,8 +68,8 @@ function togglePop () {
   pop.webContents.send('summoned')
 }
 
-ipcMain.handle('hide-pop', () => pop.hide())
-ipcMain.handle('open-full', () => { pop.hide(); summon() })
+ipcMain.handle('hide-pop', () => pop?.hide())
+ipcMain.handle('open-full', () => { pop?.hide(); summon() })
 
 function remindLater ({ ms, about }) {
   if (!(ms > 0 && ms <= 86400000)) return 'I can do timers up to 24 hours.'
@@ -121,6 +134,7 @@ async function chat (said) {
   const key = safeStorage.decryptString(Buffer.from(s.key, 'base64'))
   history.push({ role: 'user', content: said })
   history.splice(0, Math.max(0, history.length - 12))
+  const unanswered = () => { if (history.at(-1)?.role === 'user') history.pop() }
   try {
     const send = model => net.fetch(s.url + '/chat/completions', {
       method: 'POST',
@@ -138,6 +152,7 @@ async function chat (said) {
       }
     }
     if (!reply.ok) {
+      unanswered()
       const why = (await reply.text()).match(/"message"\s*:\s*"([^"]{1,200})/)
       return `Your AI service said no (error ${reply.status}${why ? ': ' + why[1].split(key).join('your key') : ''}).`
     }
@@ -145,6 +160,7 @@ async function chat (said) {
     history.push({ role: 'assistant', content: text })
     return text
   } catch (e) {
+    unanswered()
     if (e.name === 'TimeoutError') return 'Your AI service took too long to answer. Try again.'
     const why = String(e.cause?.code || e.message).split(key).join('your key').slice(0, 120)
     return `I couldn't reach ${new URL(s.url).host} (${why}). Check your internet, or paste your key again in settings.`
@@ -173,7 +189,7 @@ async function confirmJob (id, yes) {
     return { text: `Done, I moved ${lastTidy.length} of ${job.items.length} files. Say "undo" to put them back.` }
   }
   if (job.kind === 'temp') {
-    const { count, bytes } = fixer.remove(job.items)
+    const { count, bytes } = await fixer.remove(job.items)
     return { text: `Cleared ${count} old temporary files, ${(bytes / 1024 ** 3).toFixed(1)} GB. Anything in use was left alone.` }
   }
   if (job.kind === 'service') {
@@ -209,7 +225,7 @@ async function mend ({ action, page }) {
   if (action === 'internet') return fixer.fixInternet()
   if (action === 'page') { await shell.openExternal(fixer.pages[page]); return { text: `Opening ${page} settings.` } }
   if (action === 'temp') {
-    const files = fixer.oldTemp()
+    const files = await fixer.oldTemp()
     if (!files.length) return { text: 'There are no old temporary files to clear.' }
     const size = (files.reduce((n, f) => n + f.size, 0) / 1024 ** 3).toFixed(1)
     return ask('temp', files, `Permanently delete ${files.length} temporary files older than two days (${size} GB)?`, ['Only your temporary folder. Your own files are not in it.'])
@@ -221,7 +237,7 @@ async function mend ({ action, page }) {
 async function control ({ action, level, name, folder }) {
   if (action === 'folder') { await shell.openPath(app.getPath(folder)); return { text: `Opening ${folder}.` } }
   if (action === 'screenshot') {
-    const showing = [window, pop].filter(w => w.isVisible())
+    const showing = [window, pop].filter(w => w?.isVisible())
     showing.forEach(w => w.hide())
     await new Promise(done => setTimeout(done, 400))
     const { size, scaleFactor, id } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
@@ -326,6 +342,13 @@ async function run (command, text) {
 const aiMay = ['app', 'url', 'timer', 'files', 'organise', 'trash', 'undo', 'health', 'pc', 'fix', 'news', 'checkup']
 
 async function answer (said) {
+  try { return await handle(said) } catch (e) {
+    console.error(e)
+    return { text: "Something went wrong there. Try again." }
+  }
+}
+
+async function handle (said) {
   const text = String(said).slice(0, 2000)
   waiting = null
   const reply = await run(parse(text), text)
@@ -540,7 +563,6 @@ app.whenReady().then(() => {
     { label: 'Quit', click: () => app.quit() }
   ]))
   tray.on('click', summon)
-  makePop()
   useShortcut(prefs().shortcut)
   if (phoneKey()) listenForPhone()
   setInterval(runRoutines, 20000)

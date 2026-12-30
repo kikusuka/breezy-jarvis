@@ -8,12 +8,19 @@ let worker = null
 let count = 0
 
 function start () {
-  worker = utilityProcess.fork(path.join(__dirname, 'voice-worker.js'))
+  const mine = worker = utilityProcess.fork(path.join(__dirname, 'voice-worker.js'))
   worker.on('message', m => { waiting.get(m.id)?.(m.error ? null : m); waiting.delete(m.id) })
-  worker.on('exit', () => { worker = null; waiting.forEach(done => done(null)); waiting.clear() })
+  worker.on('exit', () => {
+    if (worker !== mine) return
+    worker = null; waiting.forEach(done => done(null)); waiting.clear()
+  })
 }
 
+// The voice and ears are big. After three quiet minutes they are let go.
+let rest = null
 const ask = message => new Promise(done => {
+  clearTimeout(rest)
+  rest = setTimeout(() => { if (!waiting.size) worker?.kill() }, 3 * 60000)
   if (!worker) start()
   const id = ++count
   waiting.set(id, done)
