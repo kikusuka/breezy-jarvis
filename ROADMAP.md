@@ -3,7 +3,9 @@
 The order to build in. Finish a stage before starting the next. Change it whenever Kiku's priorities change.
 
 ## Now: make what exists work (no new features)
-- [ ] Phone and laptop link on the real devices
+- [x] Phone and laptop link on the real devices (30 Dec)
+- [ ] Find why the AI service often times out (seen on both, 30 Dec)
+- [ ] Check Breezy's own processor use on the real laptop after the still-rain fix
 - [ ] "Fix my laptop" tried on the real laptop, including busy processor, sound and Bluetooth restarts
 - [ ] Phone test list: wake word, torch follow-up, play, AI memory, lost phone, heads-ups
 - [ ] Fix whatever those turn up

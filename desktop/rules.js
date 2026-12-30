@@ -9,7 +9,8 @@ const offLimits = /uninstall|command prompt|powershell|terminal|registry|regedit
 
 function parse (input) {
   const t = input.trim().replace(/[.!?]+$/, '')
-    .replace(/^(hey |hi |ok |okay )?breezy\b[,.!? ]*/i, '').replace(/^(please|can you|could you)\s+/i, '').trim()
+    .replace(/^(hey |hi |ok |okay )?breezy\b[,.!? ]*/i, '').replace(/^(please|can you|could you)\s+/i, '')
+    .replace(/\s+(?:on|of|in) (?:this|my|the) (?:laptop|pc|computer)$/i, '').trim()
   const q = encodeURIComponent
   const daily = routine(t)
   if (daily) return daily
@@ -35,6 +36,9 @@ function parse (input) {
   if (/^(?:fix (?:my |the )?sound|(?:i have )?no sound)$/i.test(t)) return fix('sound')
   if (/^fix (?:my |the )?bluetooth$|^bluetooth (?:is not|isn'?t) working$/i.test(t)) return fix('bluetooth')
   if (/^(?:fix|check) (?:what'?s|what is) wrong(?: with (?:my |the )?(?:laptop|pc|computer))?$|^what'?s wrong with (?:my |the )?(?:laptop|pc|computer)$/i.test(t)) return fix('diagnose')
+  if (/\b(volume|sound)\b.*\b(on|of) (my|the) (mobile|phone)$/i.test(t)) return { type: 'say', say: "I can't control your phone from here yet. Say it to me on the phone." }
+  if (/^(?:(?:turn|make|keep|put|set) )?(?:(?:the|my) )?(?:volume|sound) (?:a (?:bit|little) )?(?:down|low|lower|quieter|softer)$|^(?:lower|reduce|decrease|turn down) (?:(?:the|my) )?(?:volume|sound)$/i.test(t)) return pc('quieter')
+  if (/^(?:(?:turn|make|keep|put|set) )?(?:(?:the|my) )?(?:volume|sound) (?:a (?:bit|little) )?(?:up|high|higher|louder)$|^(?:raise|increase|turn up) (?:(?:the|my) )?(?:volume|sound)$/i.test(t)) return pc('louder')
   if (/^(volume up|louder|turn (it|the volume|volume) up|turn up (the )?volume|increase (the )?volume)$/i.test(t)) return pc('louder')
   if (/^(volume down|quieter|turn (it|the volume|volume) down|turn down (the )?volume|(lower|decrease) (the )?volume)$/i.test(t)) return pc('quieter')
   if (/^(un)?mute( it| the (volume|sound))?$/i.test(t)) return pc('mute')

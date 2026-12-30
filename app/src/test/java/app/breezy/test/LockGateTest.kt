@@ -11,3 +11,10 @@ class LockGateTest {
             assertFalse(said, LockGate.allows(parse(said)))
     }
 }
+
+class VolumeWordsTest {
+    @Test fun lowMeansDown() {
+        assertTrue(parse("turn the volume low") == Command.VolumeStep(false))
+        assertTrue(parse("volume is too low") == Command.VolumeStep(true))
+    }
+}

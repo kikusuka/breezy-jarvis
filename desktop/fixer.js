@@ -22,9 +22,10 @@ const startups = async () => list(await powershell(
 
 /** The programs keeping the processor busy, measured over two seconds. */
 const busy = async () => list(await powershell(
-  `$a = @{}; Get-Process | ForEach-Object { $a[$_.Id] = $_.CPU }; Start-Sleep -Seconds 2
+  `$a = @{}; $watch = [Diagnostics.Stopwatch]::StartNew(); Get-Process | ForEach-Object { $a[$_.Id] = $_.CPU }; Start-Sleep -Seconds 3
 $cores = [Environment]::ProcessorCount
-@(Get-Process | Where-Object { $a.ContainsKey($_.Id) -and $_.CPU } | ForEach-Object { [pscustomobject]@{ n = $_.ProcessName; s = $_.CPU - $a[$_.Id] } } | Group-Object n | ForEach-Object { [pscustomobject]@{ name = $_.Name; percent = [int](($_.Group | Measure-Object s -Sum).Sum / 2 / $cores * 100) } } | Sort-Object percent -Descending | Select-Object -First 3) | ConvertTo-Json -Compress`))
+$now = Get-Process; $seconds = $watch.Elapsed.TotalSeconds
+@($now | Where-Object { $a.ContainsKey($_.Id) -and $_.CPU } | ForEach-Object { [pscustomobject]@{ n = $_.ProcessName; s = $_.CPU - $a[$_.Id] } } | Group-Object n | ForEach-Object { [pscustomobject]@{ name = $_.Name; percent = [int](($_.Group | Measure-Object s -Sum).Sum / $seconds / $cores * 100) } } | Sort-Object percent -Descending | Select-Object -First 3) | ConvertTo-Json -Compress`))
 
 // Parts of Windows, and Breezy itself: never offered for closing
 const keep = /^(system|idle|registry|memory compression|explorer|svchost|dwm|msmpeng|csrss|wininit|winlogon|services|lsass|audiodg|powershell|breezy assistant|electron)$/i
@@ -76,7 +77,7 @@ async function diagnose () {
     if (closable) suggest.push('close ' + closable.name)
   }
   try {
-    const working = (await busy()).filter(b => b.percent >= 25)
+    const working = (await busy()).filter(b => b.percent >= 25 && !/^powershell$/i.test(b.name)) // that one is me, looking
     if (working.length) {
       problems.push(`The processor is busy: ${working.map(b => `${b.name} ${b.percent}%`).join(', ')}.`)
       const closable = working.find(b => !keep.test(b.name))

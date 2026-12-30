@@ -158,8 +158,8 @@ fun parse(input: String): Command {
         if (has(t, "full|max|maximum")) return Command.Volume(100)
         if (has(t, "half")) return Command.Volume(50)
         percentIn(t)?.let { return Command.Volume(it) }
-        if (has(t, "up|increase|raise")) return Command.VolumeStep(true)
-        if (has(t, "down|decrease|lower|reduce")) return Command.VolumeStep(false)
+        if (has(t, "up|increase|raise|high|higher|louder")) return Command.VolumeStep(true)
+        if (has(t, "down|decrease|lower|reduce|low|quieter|softer")) return Command.VolumeStep(false)
     }
     Regex("^(?:please )?(?:open|launch) (?:the )?(.+?)(?: app)?$").find(t)?.let {
         return Command.Open(it.groupValues[1])

@@ -222,3 +222,10 @@ test('fixing what is wrong', () => {
   assert.equal(parse('fix bluetooth').action, 'bluetooth')
   assert.ok(require('../fixer').restartScript('sound').endsWith('Restart-Service -Name Audiosrv -Force'))
 })
+
+test('plain volume requests never need the AI', () => {
+  for (const said of ['turn the volume low', 'turn down the volume of this laptop', 'hey breezy, lower the volume on my laptop', 'make the sound a bit quieter'])
+    assert.deepEqual(parse(said), { type: 'pc', action: 'quieter' }, said)
+  assert.equal(parse('turn the volume up on my laptop').action, 'louder')
+  assert.equal(parse('lower the volume on my mobile').type, 'say')
+})
