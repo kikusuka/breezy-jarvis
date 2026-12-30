@@ -11,6 +11,7 @@ The order to build in. Finish a stage before starting the next. Change it whenev
 - [ ] Phone swipes tried on the real phone (built ahead of the list, Kiku's choice)
 - [ ] Daily routines tried on both devices (built ahead of the list, Kiku's choice)
 - [ ] Laptop file check-up tried on real files (built ahead of the list, Kiku's choice)
+- [ ] Laptop weather (rain when struggling) seen on the real laptop, without making it slower
 - [ ] Locked phone: only "I lost my phone" works (check on the real phone, and in Canary)
 - [ ] "Listen with screen off" switch: check it hears you on a dark, locked phone, and measure battery over a day
 - [ ] Call rules tried with real calls (built ahead of the list, Kiku's choice). Check Play Store rules for call screening before release
@@ -34,7 +35,7 @@ Every feature should show up as something in Breezy's sky, not as another menu.
 
 - News: a paper plane over a crayon map (built)
 - Space station: a kite crossing the sky when it is near
-- Laptop health: the weather. Storm when struggling, clear after a fix
+- Laptop health: the weather. Rain when struggling (built)
 - Phone to laptop: flick something up and it floats down on the other screen
 - Routines: "study time" turns the sky to evening and sets things up, after a yes
 
