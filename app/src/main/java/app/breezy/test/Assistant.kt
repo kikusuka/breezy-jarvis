@@ -1,5 +1,6 @@
 package app.breezy.test
 
+import android.app.KeyguardManager
 import android.content.Context
 
 /** Obvious commands run instantly by the rules. Everything else goes to the brain. */
@@ -7,6 +8,12 @@ object Assistant {
     private fun name(command: Command) = command.toString().substringBefore('(').substringAfterLast('.').substringBefore('@')
 
     fun handle(context: Context, actions: Actions, said: String, reply: (String) -> Unit) {
+        // Nothing else gets through a locked phone, not even to the AI
+        if (context.getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
+            val command = parse(said)
+            reply(if (LockGate.allows(command)) actions.run(command) else "Unlock your phone first.")
+            return
+        }
         History.said(context, said, true)
         Trail.start("Heard: $said")
         val answer: (String) -> Unit = { words ->
