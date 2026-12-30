@@ -5,6 +5,9 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.role.RoleManager
+import android.app.KeyguardManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -56,11 +59,13 @@ object CallRules {
     fun answer(context: Context, said: String): String? {
         val request = read(said) ?: return null
         if (request is Request.Stop) {
-            prefs(context).edit().clear().apply()
+            stop(context)
             return "All calls ring again."
         }
         request as Request.Start
         if (Build.VERSION.SDK_INT < 29) return "Call rules need Android 10 or newer."
+        // Someone holding your locked phone shouldn't be able to quiet your calls
+        if (context.getSystemService(KeyguardManager::class.java).isKeyguardLocked) return "Unlock your phone first, then ask me again."
         val roles = context.getSystemService(RoleManager::class.java)
         val contacts = context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
         if (!roles.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) || !contacts) {
@@ -87,7 +92,25 @@ object CallRules {
             .putLong("until", System.currentTimeMillis() + request.minutes * 60_000L)
             .putStringSet("allowed", allowed).apply()
         val who = if (found.isEmpty()) "no one" else found.joinToString(", ")
+        show(context, who, request.minutes)
         return "For ${request.minutes} minutes, only $who will ring. Others are silenced, and ring if they call again within 3 minutes."
+    }
+
+    fun stop(context: Context) {
+        prefs(context).edit().clear().apply()
+        context.getSystemService(NotificationManager::class.java).cancel(801)
+    }
+
+    /** Stays up as long as the rule does, so it can't be forgotten. */
+    private fun show(context: Context, who: String, minutes: Int) {
+        val notifications = context.getSystemService(NotificationManager::class.java)
+        notifications.createNotificationChannel(NotificationChannel("calls", "Silenced calls", NotificationManager.IMPORTANCE_LOW))
+        val off = PendingIntent.getBroadcast(context, 0, Intent(context, CallsOff::class.java), PendingIntent.FLAG_IMMUTABLE)
+        notifications.notify(801, Notification.Builder(context, "calls").setSmallIcon(R.drawable.icon_small)
+            .setContentTitle("Call rule is on").setContentText("Ringing: $who").setOngoing(true)
+            .setTimeoutAfter(minutes * 60_000L)
+            .addAction(Notification.Action.Builder(null, "Let all ring", off).build())
+            .build())
     }
 
     /** True when this caller should be silenced. */
@@ -118,4 +141,8 @@ class ScreenService : CallScreeningService() {
         notifications.notify(800, Notification.Builder(this, "calls").setSmallIcon(R.drawable.icon_small)
             .setContentTitle("I silenced a call").setContentText(number.ifEmpty { "Hidden number" }).setAutoCancel(true).build())
     }
+}
+
+class CallsOff : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) = CallRules.stop(context)
 }
