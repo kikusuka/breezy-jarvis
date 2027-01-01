@@ -9,7 +9,9 @@ const offLimits = /uninstall|command prompt|powershell|terminal|registry|regedit
 
 function parse (input) {
   const t = input.trim().replace(/[.!?]+$/, '')
-    .replace(/^(hey |hi |ok |okay )?breezy\b[,.!? ]*/i, '').replace(/^(please|can you|could you)\s+/i, '')
+    .replace(/^(hey |hi |ok |okay )?breezy\b[,.!? ]*/i, '')
+    .replace(/^(hey|hi|ok|okay)[, ]+(?=(can|could|would|will) you |please |open )/i, '')
+    .replace(/^((can|could|would|will) you |please )+/i, '').replace(/( (for me|please))+$/i, '')
     .replace(/\s+(?:on|of|in) (?:this|my|the) (?:laptop|pc|computer)$/i, '').trim()
   const q = encodeURIComponent
   const daily = routine(t)

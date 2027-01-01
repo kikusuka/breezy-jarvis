@@ -45,6 +45,8 @@ private fun percentIn(text: String) =
 
 // The speech service often mishears the name, so accept the spellings seen in testing
 private val wake = Regex("^(?:(?:hey|hi|hello|ok|okay) (?:breezy|breezie|breeze|bc|b c|abc|busy|rishi)|breezy|abc)\\b[,.!? ]*")
+// "Hey, could you..." without her name
+private val hey = Regex("^(?:hey|hi|ok|okay)[, ]+(?=(?:can|could|would|will) you |please |open )")
 private val polite = Regex("^(?:(?:can|could|would|will) you |please )+")
 
 private val lostPhone = Regex(
@@ -71,7 +73,7 @@ private fun forLaptop(asked: String): String? {
 
 fun parse(input: String): Command {
     val asked = input.lowercase().replace('’', '\'').trim().trimEnd('.', '!', '?')
-        .replaceFirst(wake, "").replaceFirst(polite, "").trim()
+        .replaceFirst(wake, "").replaceFirst(hey, "").replaceFirst(polite, "").trim()
     if (lostPhone.matches(asked)) return Command.FindPhone
     if (briefing.matches(asked)) return Command.Briefing
     if (paying.matches(asked)) return Command.PaymentMode
@@ -85,7 +87,7 @@ fun parse(input: String): Command {
     parseMemory(input)?.let { return it }
     val heard = input.lowercase().replace('’', '\'')
         .replace("a.m.", "am").replace("p.m.", "pm").trim().trimEnd('.', '!', '?')
-    val t = heard.replaceFirst(wake, "").replaceFirst(polite, "").replace(Regex("(?: (?:for me|please|right now|now))+$"), "")
+    val t = heard.replaceFirst(wake, "").replaceFirst(hey, "").replaceFirst(polite, "").replace(Regex("(?: (?:for me|please|right now|now))+$"), "")
     if (t.isEmpty() && heard.isNotEmpty()) return Command.Ask("Yes, I'm listening.")
     Regex("^(?:(?:open|launch) (youtube music|youtube|spotify) (?:and )?)?play (.+?)(?: (?:on|in) (youtube music|youtube|spotify))?$")
         .find(t)?.let {

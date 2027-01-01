@@ -10,7 +10,7 @@ const plain = html => String(html)
   .replace(/<[^>]*>/g, '')
   .replace(/&(#\d+|\w+);/g, (all, e) => e[0] === '#' ? String.fromCodePoint(Math.min(Number(e.slice(1)), 0x10FFFF)) : entities[e] ?? all)
   .replace(/\s*\([^()]*\bpictured\b[^()]*\)/gi, '')
-  .replace(/\s+/g, ' ').trim()
+  .replace(/\s+/g, ' ').replace(/ +(?=[.,;:!?])/g, '').trim()
 
 const good = c => c && Math.abs(c.lat) <= 90 && Math.abs(c.lon) <= 180
 const nameOf = l => String(l.titles?.normalized || l.title || '').replace(/_/g, ' ')
