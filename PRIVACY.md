@@ -23,3 +23,7 @@ Microphone (to hear you), contacts and phone (calls and messages), calendar (bri
 
 ## Contact
 https://breezy-labs.wispbyte.org
+
+## Full log
+
+Each app keeps a log of what was heard, said and done, including AI request times and errors, only on that device. Older parts are zipped, and the oldest are dropped at about 5 MB. Keys, and lines that look like passwords, codes or card numbers, are hidden as far as Breezy can recognise them. It is never sent anywhere by itself, and only you can delete it.

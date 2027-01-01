@@ -231,3 +231,6 @@ $('firewall').addEventListener('click', async () => {
   const problem = await window.breezy.phoneFirewall()
   pairStatus(problem || '✓ Connection allowed, from your own network only. Now press pair a phone.')
 })
+
+$('logOpen').addEventListener('click', () => window.breezy.logOpen())
+$('logDelete').addEventListener('click', () => window.breezy.logDelete())

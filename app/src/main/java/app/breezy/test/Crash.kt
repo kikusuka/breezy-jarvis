@@ -18,6 +18,7 @@ object Crash {
         val app = context.applicationContext
         val before = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            Journal.add(app, "CRASH", error.toString())
             try {
                 file(app).writeText("Breezy ${app.packageManager.getPackageInfo(app.packageName, 0).versionName}\n" +
                     error.stackTraceToString().take(3000))

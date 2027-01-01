@@ -37,6 +37,7 @@ object Cloud {
         val body = JSONObject().put("model", model(context)).put("messages", messages).toString()
         val secret = key(context)
         val main = Handler(Looper.getMainLooper())
+        val started = System.currentTimeMillis()
         Thread {
             var reply: String? = null
             var problem = "I couldn't reach your AI service."
@@ -50,15 +51,20 @@ object Cloud {
                 link.setRequestProperty("Content-Type", "application/json")
                 link.setRequestProperty("Authorization", "Bearer $secret")
                 link.outputStream.use { it.write(body.toByteArray()) }
+                note(context, address, model(context), started, "answer ${link.responseCode}")
                 if (link.responseCode != 200) problem = "Your AI service said no, error ${link.responseCode}."
                 else reply = JSONObject(link.inputStream.bufferedReader().use { it.readText() })
                     .getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
             } catch (e: Exception) {
+                note(context, address, model(context), started, "failed: ${e.javaClass.simpleName}")
                 // the message above says enough
             }
             main.post { done(reply, problem) }
         }.start()
     }
+
+    private fun note(context: Context, address: String, model: String, started: Long, result: String) =
+        Journal.add(context, "AI", "${URL(address).host} $model, ${(System.currentTimeMillis() - started) / 1000}s, $result")
 
     // The last few things said to your AI, kept in memory only and forgotten after ten quiet minutes.
     // Only AI conversation goes in here, never your briefing, contacts or calendar replies.
@@ -72,6 +78,7 @@ object Cloud {
         val main = Handler(Looper.getMainLooper())
         if (System.currentTimeMillis() - lastTalk > 10 * 60 * 1000) recent.clear()
         val before = recent.toList()
+        val started = System.currentTimeMillis()
         Thread {
             val decision = try {
                 fun message(role: String, text: String) = JSONObject().put("role", role).put("content", text)
@@ -91,6 +98,7 @@ object Cloud {
                 link.setRequestProperty("Content-Type", "application/json")
                 link.setRequestProperty("Authorization", "Bearer $secret")
                 link.outputStream.use { it.write(body.toString().toByteArray()) }
+                note(context, address, name, started, "answer ${link.responseCode}")
                 if (link.responseCode != 200) Decision.Say("Your AI service said no, error ${link.responseCode}.")
                 else {
                     val text = link.inputStream.bufferedReader().use { it.readText() }
@@ -98,6 +106,7 @@ object Cloud {
                         .getJSONObject("message").getString("content"))
                 }
             } catch (e: Exception) {
+                note(context, address, name, started, "failed: ${e.javaClass.simpleName}")
                 Decision.Say("I couldn't reach your AI service.")
             }
             main.post {

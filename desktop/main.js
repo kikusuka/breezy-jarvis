@@ -1,4 +1,5 @@
 const { app, BrowserWindow, ipcMain, shell, safeStorage, Menu, Tray, Notification, globalShortcut, nativeImage, net, screen, desktopCapturer, session, dialog } = require('electron')
+const { createJournal } = require('./journal')
 const fs = require('fs')
 const path = require('path')
 const { execFile } = require('child_process')
@@ -92,6 +93,22 @@ function remindLater ({ ms, about }) {
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json')
 const load = () => { try { return JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) } catch { return {} } }
 const history = []
+let journalFile
+const journal = () => (journalFile ||= createJournal(app.getPath('userData')))
+// The unpacked copy you read is removed again when Breezy closes
+const readable = () => path.join(app.getPath('temp'), 'breezy-log.txt')
+app.on('will-quit', () => { try { fs.rmSync(readable(), { force: true }) } catch {} })
+ipcMain.handle('log-open', () => {
+  fs.writeFileSync(readable(), journal().all().replace(/\n/g, '\r\n') || 'Nothing yet.')
+  return shell.openPath(readable())
+})
+ipcMain.handle('log-delete', async () => {
+  const { response } = await dialog.showMessageBox(window, { type: 'warning', message: "Delete the whole log? This can't be undone.", buttons: ['Keep it', 'Delete'], defaultId: 0, cancelId: 0 })
+  if (response !== 1) return false
+  journal().clear()
+  fs.rmSync(readable(), { force: true })
+  return true
+})
 
 const instructions = 'You are Breezy, a calm, warm assistant on a laptop. Answer briefly. ' +
   'If the person wants something done on the laptop, reply with only one line starting "DO: " followed by one of: ' +
@@ -144,13 +161,25 @@ async function chat (said) {
   history.splice(0, Math.max(0, history.length - 12))
   const unanswered = () => { if (history.at(-1)?.role === 'user') history.pop() }
   try {
-    const send = model => net.fetch(s.url + '/chat/completions', {
+    const note = (model, started, result) => journal().add('AI', `${new URL(s.url).host} ${model}, ${Math.round((Date.now() - started) / 1000)}s, ${result}`)
+    const post = model => net.fetch(s.url + '/chat/completions', {
       method: 'POST',
       redirect: 'error', // never send the key anywhere else
       signal: AbortSignal.timeout(45000),
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
       body: JSON.stringify({ model, messages: [{ role: 'system', content: instructions }, ...history] })
     })
+    const send = async model => {
+      const started = Date.now()
+      try {
+        const got = await post(model)
+        note(model, started, 'answer ' + got.status)
+        return got
+      } catch (e) {
+        note(model, started, 'failed: ' + e.name)
+        throw e
+      }
+    }
     let reply = await send(s.model)
     // Only a service we recognise, at its own address, gets the key for a second try
     if ([404, 429, 500, 503].includes(reply.status)) {
@@ -185,7 +214,14 @@ const ask = (kind, items, text, lines) => {
   return { text, list: lines, confirm: waiting.id }
 }
 
-ipcMain.handle('confirm', (_, id, yes) => confirmJob(id, yes))
+ipcMain.handle('confirm', (_, id, yes) => logged('YOU', id, yes))
+
+async function logged (who, id, yes) {
+  journal().add(who, yes ? 'pressed yes' : 'pressed no')
+  const reply = await confirmJob(id, yes)
+  journal().add('BREEZY', reply.text)
+  return reply
+}
 
 async function confirmJob (id, yes) {
   const job = waiting
@@ -350,11 +386,17 @@ async function run (command, text) {
 
 const aiMay = ['app', 'url', 'timer', 'files', 'organise', 'trash', 'undo', 'health', 'pc', 'fix', 'news', 'checkup']
 
-async function answer (said) {
-  try { return await handle(said) } catch (e) {
+async function answer (said, from = 'YOU') {
+  journal().add(from, said)
+  let reply
+  try { reply = await handle(said) } catch (e) {
     console.error(e)
-    return { text: "Something went wrong there. Try again." }
+    journal().add('ERROR', e.message)
+    reply = { text: "Something went wrong there. Try again." }
   }
+  const lines = (reply.list || reply.files || []).map(l => typeof l === 'string' ? l : JSON.stringify(l))
+  journal().add('BREEZY', [reply.text, ...lines].join('\n'))
+  return reply
 }
 
 async function handle (said) {
@@ -381,13 +423,13 @@ let fromPhone = false
 async function phoneAsked (request) {
   if (request.kind === 'confirm') {
     if (!load().phoneMayRisk) return { text: 'Turn that on in Breezy on your laptop first.' }
-    return confirmJob(request.confirm, request.yes === true)
+    return logged('PHONE', request.confirm, request.yes === true)
   }
   const said = String(request.text || '').slice(0, 500)
   new Notification({ title: 'Breezy: your phone asked', body: said.slice(0, 120) }).show()
   fromPhone = true
   try {
-    const reply = await answer(said)
+    const reply = await answer(said, 'PHONE')
     window.webContents.send('notice', `From your phone: “${said}”\n${reply.text}`)
     return { text: reply.text, list: (reply.list || reply.files || []).slice(0, 40), confirm: reply.confirm }
   } finally { fromPhone = false }
@@ -510,6 +552,7 @@ function runRoutines () {
     const command = parse(r.words)
     if (!repeatable(command)) continue
     run(command, '').then(reply => {
+      journal().add('ROUTINE', `${r.words} -> ${reply.text}`)
       new Notification({ title: 'Breezy routine', body: reply.text.slice(0, 200) }).show()
       window.webContents.send('notice', reply.text)
     })

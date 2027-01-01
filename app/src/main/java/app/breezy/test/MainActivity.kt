@@ -248,6 +248,31 @@ class MainActivity : Activity() {
         setOnClickListener { tap() }
     }
 
+    private val SAVE_LOG = 41
+
+    private fun showJournal() {
+        val text = Journal.recent(filesDir, 300).ifEmpty { "Nothing yet." }
+        val view = android.widget.ScrollView(this).apply {
+            addView(android.widget.TextView(this@MainActivity).apply {
+                this.text = text
+                textSize = 12f
+                setPadding(dp(16), dp(8), dp(16), dp(8))
+                setTextIsSelectable(true)
+            })
+        }
+        AlertDialog.Builder(this).setTitle("Full log").setView(view)
+            .setPositiveButton("Save all") { _, _ ->
+                startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("text/plain").putExtra(Intent.EXTRA_TITLE, "breezy-log.txt"), SAVE_LOG)
+            }
+            .setNeutralButton("Delete") { _, _ ->
+                AlertDialog.Builder(this).setMessage("Delete the whole log? This can't be undone.")
+                    .setPositiveButton("Delete") { _, _ -> Journal.clear(filesDir) }
+                    .setNegativeButton("Keep", null).show()
+            }
+            .setNegativeButton("Close", null).show()
+    }
+
     // Touching Breezy means you've found the phone
     override fun onUserInteraction() {
         Finder.stop()
@@ -423,8 +448,8 @@ class MainActivity : Activity() {
             })
         }
         if (sessions.isNotEmpty()) addView(link("DELETE ALL CHATS AND LOGS") {
-            AlertDialog.Builder(this@MainActivity).setMessage("Delete every saved chat and the action log?")
-                .setPositiveButton("Delete") { _, _ -> History.clear(this@MainActivity); showChats() }
+            AlertDialog.Builder(this@MainActivity).setMessage("Delete every saved chat, the action log and the full log?")
+                .setPositiveButton("Delete") { _, _ -> History.clear(this@MainActivity); Journal.clear(filesDir); showChats() }
                 .setNegativeButton("Cancel", null).show()
         })
     }
@@ -560,6 +585,7 @@ class MainActivity : Activity() {
             addView(row("Calendar", calendarState!!) {
                 requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), 6)
             })
+            addView(row("Full log", detail("Everything I heard, said and did. Stays on this phone")) { showJournal() })
             addView(row("Call rules", detail("Say: only let amma's calls through for an hour")) { askToScreenCalls() })
             addView(row("Contacts", contactState) {
                 requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 5)
@@ -676,6 +702,13 @@ class MainActivity : Activity() {
     private fun website() = startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://breezy-labs.wispbyte.org")))
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        val where = data?.data
+        if (requestCode == SAVE_LOG) {
+            if (resultCode != RESULT_OK || where == null) return
+            try { contentResolver.openOutputStream(where)?.use { Journal.export(filesDir, it) } }
+            catch (e: Exception) { android.widget.Toast.makeText(this, "Couldn't save the log.", android.widget.Toast.LENGTH_LONG).show() }
+            return
+        }
         if (!Link.onScan(this, requestCode, resultCode, data) { showState() }) super.onActivityResult(requestCode, resultCode, data)
     }
 

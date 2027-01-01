@@ -17,6 +17,7 @@ The order to build in. Finish a stage before starting the next. Change it whenev
 - [ ] Laptop weather (rain when struggling) seen on the real laptop, without making it slower
 - [ ] Locked phone: only "I lost my phone" works (check on the real phone, and in Canary)
 - [x] Tested on real devices (1 Jan): install, linking, torch, lost-phone ring, headlines, file check, fix buttons, sound and Bluetooth restart, rain
+- [ ] Full log (0.51 / 0.21.0): check open, save and delete on both devices. Risk: it holds your real words, so check before sharing
 - [ ] Still to check: call rule (reply said "busy"), daily volume routine, Let all ring, swipes, laptop routines
 - [ ] "Listen with screen off" switch: check it hears you on a dark, locked phone, and measure battery over a day
 - [ ] Call rules tried with real calls (built ahead of the list, Kiku's choice). Check Play Store rules for call screening before release

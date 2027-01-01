@@ -26,8 +26,14 @@ object History {
         JSONObject().put("t", System.currentTimeMillis()).put("mine", mine)
             .put("text", if (tooSecret(text)) "(private, not saved)" else text).toString() + "\n")
 
-    fun said(context: Context, text: String, mine: Boolean) = add(chats(context), mine, text)
-    fun acted(context: Context, text: String) = add(log(context), false, text)
+    fun said(context: Context, text: String, mine: Boolean) {
+        Journal.add(context, if (mine) "YOU" else "BREEZY", text)
+        add(chats(context), mine, text)
+    }
+    fun acted(context: Context, text: String) {
+        Journal.add(context, "DID", text)
+        add(log(context), false, text)
+    }
     fun actions(context: Context) = read(log(context))
 
     /** One chat ends after 30 quiet minutes. Newest chat first. */

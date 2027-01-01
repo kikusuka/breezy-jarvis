@@ -16,6 +16,8 @@ contextBridge.exposeInMainWorld('breezy', {
   onPairStatus: show => ipcRenderer.on('pair-status', (_, text) => show(text)),
   onPaired: show => ipcRenderer.on('paired', () => show()),
   phoneFirewall: () => ipcRenderer.invoke('phone-firewall'),
+  logOpen: () => ipcRenderer.invoke('log-open'),
+  logDelete: () => ipcRenderer.invoke('log-delete'),
   say: text => ipcRenderer.invoke('say', text),
   prefs: () => ipcRenderer.invoke('prefs'),
   setPrefs: values => ipcRenderer.invoke('set-prefs', values),

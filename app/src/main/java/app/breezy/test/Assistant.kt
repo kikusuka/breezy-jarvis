@@ -11,7 +11,9 @@ object Assistant {
         // Nothing else gets through a locked phone, not even to the AI
         if (context.getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
             val command = parse(said)
-            reply(if (LockGate.allows(command)) actions.run(command) else "Unlock your phone first.")
+            val words = if (LockGate.allows(command)) actions.run(command) else "Unlock your phone first."
+            Journal.add(context, "LOCKED", "$said -> $words")
+            reply(words)
             return
         }
         History.said(context, said, true)
