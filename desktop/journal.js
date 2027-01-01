@@ -5,11 +5,13 @@ const path = require('node:path')
 const zlib = require('node:zlib')
 
 const secret = /\b(password|passcode|pin|otp|cvv)\b/i
+// A message that is only a code, or names one
+const loneCode = /^\W*(\d[ -]?){4,8}\W*$|\bcode\b\D{0,12}\d{4,8}\b/i
 const keys = /AIza[\w-]{20,}|sk-[\w-]{16,}|gsk_\w{16,}/g
 
 function clean (text) {
   const one = String(text).replace(/\r?\n/g, ' ⏎ ')
-  return secret.test(one) || /(\d[ -]?){12}/.test(one) ? '(private, not saved)' : one.replace(keys, '(key hidden)')
+  return secret.test(one) || loneCode.test(one) || /(\d[ -]?){12}/.test(one) ? '(private, not saved)' : one.replace(keys, '(key hidden)')
 }
 
 function createJournal (dir, { part = 512 * 1024, cap = 5 * 1024 * 1024 } = {}) {

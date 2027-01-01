@@ -31,5 +31,6 @@ object Safety {
         Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(text.trim()) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
             .containsMatchIn(request)
 
-    fun needsYes(label: String) = risky.containsMatchIn(label)
+    /** Also asks when the button can't be read: no words, or a script the list above doesn't cover. */
+    fun needsYes(label: String) = risky.containsMatchIn(label) || label.none { it in 'a'..'z' || it in 'A'..'Z' || it.isDigit() }
 }

@@ -157,7 +157,7 @@ object Hands {
                 // Judge the button by everything written on it, not only by the word you used
                 val label = (all(button).joinToString(" ") { words(it) } + " " + words(target)).trim().take(200)
                 val agreed = approved != null && approved.app == app && approved.label == label
-                if (!agreed && (Safety.needsYes(label) || Safety.needsYes(now.label))) {
+                if (!agreed && (Safety.needsYes(label) || (now.label.isNotBlank() && Safety.needsYes(now.label)))) {
                     waiting = Waiting(now, steps.drop(1), app, label, SystemClock.elapsedRealtime())
                     return done("Should I tap \"${now.label}\"? Say yes or no.")
                 }
@@ -201,7 +201,9 @@ object Hands {
     }
 
     /** The app you're looking at. Breezy's own windows don't count. */
-    internal fun screen(service: HandsService): AccessibilityNodeInfo? = service.windows
+    internal fun screen(service: HandsService): AccessibilityNodeInfo? =
+        // A locked screen ends any app task
+        if (service.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked) null else service.windows
         .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
         .sortedByDescending { it.layer }
         .mapNotNull { it.root }

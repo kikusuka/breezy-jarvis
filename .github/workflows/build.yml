@@ -53,6 +53,31 @@ jobs:
       - name: Check that Breezy still understands the test phrases
         run: gradle :app:testFullDebugUnitTest :app:testStandardDebugUnitTest
       - run: gradle :app:assembleDebug
+      # Play needs native libraries that work with 16 KB memory pages
+      - name: Check 16 KB page support
+        run: |
+          unzip -oq app/build/outputs/apk/standard/debug/app-standard-debug.apk 'lib/arm64-v8a/*' -d "$RUNNER_TEMP/so"
+          bad=0
+          for f in "$RUNNER_TEMP"/so/lib/arm64-v8a/*.so; do
+            small=$(readelf -lW "$f" | awk '$1=="LOAD" && strtonum($NF) < 16384' | wc -l)
+            [ "$small" = 0 ] || { echo "Not 16 KB ready: $(basename "$f")"; bad=1; }
+          done
+          ls -l app/build/outputs/apk/standard/debug/
+          exit $bad
+      # The Play bundle is only made once the upload key has been added as a secret
+      - name: Play release bundle
+        env:
+          KEY: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          UPLOAD_PASSWORD: ${{ secrets.UPLOAD_PASSWORD }}
+        run: |
+          [ -n "$KEY" ] || { echo "No upload key yet, skipping"; exit 0; }
+          echo "$KEY" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+          UPLOAD_KEYSTORE="$RUNNER_TEMP/upload.keystore" gradle :app:bundleStandardRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: breezy-play-bundle
+          path: app/build/outputs/bundle/standardRelease/*.aab
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: breezy-apk

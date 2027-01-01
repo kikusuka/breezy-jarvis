@@ -107,7 +107,7 @@ fun parse(input: String): Command {
         return Command.Message(it.groupValues[1], it.groupValues[2])
     }
     // Never act on a negated sentence
-    if (has(t, "don't|dont|do not turn|never|do not (cut|end|hang|open|set)")) return Command.Unknown
+    if (has(t, "don't|dont|do not turn|never|mat (karo|kar|chalao|kholo|bajao)|do not (cut|end|hang|open|set)")) return Command.Unknown
 
     if (has(t, "(cut|end|disconnect) (the |this )?call|hang up")) return Command.EndCall
 

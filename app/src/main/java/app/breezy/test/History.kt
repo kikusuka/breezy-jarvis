@@ -21,10 +21,17 @@ object History {
         } catch (e: Exception) { null }
     }
 
+    /** Chats and actions can't grow for ever: past 1 MB the older half goes. */
+    private fun trim(file: File) {
+        if (file.length() < 1024 * 1024) return
+        val lines = file.readLines()
+        file.writeText(lines.drop(lines.size / 2).joinToString("\n", postfix = "\n"))
+    }
+
     @Synchronized
     private fun add(file: File, mine: Boolean, text: String) = file.appendText(
         JSONObject().put("t", System.currentTimeMillis()).put("mine", mine)
-            .put("text", if (tooSecret(text)) "(private, not saved)" else text).toString() + "\n")
+            .put("text", if (Journal.clean(text).startsWith("(private")) "(private, not saved)" else text).toString() + "\n").also { trim(file) }
 
     fun said(context: Context, text: String, mine: Boolean) {
         Journal.add(context, if (mine) "YOU" else "BREEZY", text)

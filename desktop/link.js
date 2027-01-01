@@ -31,10 +31,11 @@ const addresses = () => Object.values(os.networkInterfaces()).flat().filter(a =>
  * approve: (name, code) => Promise<boolean>, asks the person at the laptop
  * keep: (key, name) stores it. handle: (request) => Promise<reply>
  */
-function createLink ({ saved, approve, keep, handle, reached = () => {}, now = Date.now }) {
+function createLink ({ saved, approve, keep, handle, reached = () => {}, now = Date.now, loadSeen = () => [], keepSeen = () => {} }) {
   let offer = null
   let busy = false
-  const seen = new Map()
+  const seen = new Map(loadSeen()) // kept across restarts, so a recording can't be replayed after one
+  const open_ = new Map()
 
   function startPairing () {
     offer = { secret: crypto.randomBytes(32), until: now() + 120000 }
@@ -66,14 +67,24 @@ function createLink ({ saved, approve, keep, handle, reached = () => {}, now = D
     const request = open(key, message.box, 'req') // throws for anyone but the paired phone
     for (const [id, time] of seen) if (now() - time > 300000) seen.delete(id)
     // Old or repeated messages are thrown away, so a recording can't be played back
-    if (!request.id || seen.has(request.id) || Math.abs(now() - request.time) > 120000) return null
+    if (!request.id || seen.has(request.id)) return null
+    if (Math.abs(now() - request.time) > 120000) {
+      // Only the paired phone gets this far, so it is safe to say what's wrong
+      return { box: seal(key, { text: 'Your phone and laptop clocks are more than 2 minutes apart. Set both to automatic time.', id: request.id }, 'res') }
+    }
     seen.set(request.id, now())
+    keepSeen([...seen])
     return { box: seal(key, { ...await handle(request), id: request.id }, 'res') }
   }
 
   const server = net.createServer(socket => {
     if (!local(socket.remoteAddress)) return socket.destroy()
-    socket.setTimeout(60000, () => socket.destroy())
+    // No address may hog the few connections there are
+    const from = socket.remoteAddress
+    if ((open_.get(from) || 0) >= 3) return socket.destroy()
+    open_.set(from, (open_.get(from) || 0) + 1)
+    socket.on('close', () => open_.set(from, open_.get(from) - 1))
+    socket.setTimeout(10000, () => socket.destroy())
     socket.on('error', () => {})
     let text = ''
     let done = false
@@ -83,6 +94,7 @@ function createLink ({ saved, approve, keep, handle, reached = () => {}, now = D
       const end = text.indexOf('\n')
       if (end < 0 || done) return
       done = true
+      socket.setTimeout(180000) // a real request may take the AI a while
       try {
         const message = JSON.parse(text.slice(0, end))
         const reply = message.t === 'pair' ? await pair(message) : message.t === 'cmd' ? await command(message) : null

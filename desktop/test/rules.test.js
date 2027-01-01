@@ -130,7 +130,8 @@ test('phone link: only the paired phone, once, on time, after Allow', async () =
   const command = { t: 'cmd', box: seal(key, { id: 'a', time: Date.now(), text: 'hi' }, 'req') }
   assert.equal(open(key, (await ask(command)).box, 'res').text, 'hi')
   assert.equal(await ask(command), null) // replay
-  assert.equal(await ask({ t: 'cmd', box: seal(key, { id: 'b', time: Date.now() - 600000 }, 'req') }), null)
+  const stale = await ask({ t: 'cmd', box: seal(key, { id: 'b', time: Date.now() - 600000, text: 'hi' }, 'req') })
+  assert.match(open(key, stale.box, 'res').text, /clocks/) // told why, and nothing was run
   assert.equal(await ask({ t: 'cmd', box: seal(crypto.randomBytes(32), { id: 'c', time: Date.now() }, 'req') }), null)
   link.server.close()
 })
@@ -251,4 +252,10 @@ test('the full log hides secrets, zips old parts and stays under its cap', () =>
   for (let i = 201; i <= 600; i++) small.add('DID', `step ${i}.`)
   assert.ok(!small.all().includes('step 1.'))
   assert.ok(small.all().includes('step 600.'))
+})
+
+test('lone one-time codes are not logged', () => {
+  const { clean } = require('../journal')
+  for (const said of ['483920', '48 39 20.', 'the code is 483920']) assert.strictEqual(clean(said), '(private, not saved)')
+  assert.strictEqual(clean('volume 20 percent at 7:30'), 'volume 20 percent at 7:30')
 })

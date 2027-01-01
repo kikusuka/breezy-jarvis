@@ -18,9 +18,12 @@ object Journal {
     private const val CAP = 5 * 1024 * 1024L
     private val keys = Regex("AIza[\\w-]{20,}|sk-[\\w-]{16,}|gsk_\\w{16,}")
 
+    // A message that is only a code, or names one
+    private val loneCode = Regex("(?i)^\\W*(\\d[ -]?){4,8}\\W*$|\\bcode\\b\\D{0,12}\\d{4,8}\\b")
+
     fun clean(text: String): String {
         val one = text.replace("\n", " ⏎ ")
-        return if (tooSecret(one)) "(private, not saved)" else one.replace(keys, "(key hidden)")
+        return if (tooSecret(one) || loneCode.containsMatchIn(one)) "(private, not saved)" else one.replace(keys, "(key hidden)")
     }
 
     private fun live(dir: File) = File(dir, "journal.txt")

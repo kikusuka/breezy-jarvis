@@ -11,16 +11,26 @@ android {
             keyPassword = "android"
         }
     }
+    // The Play upload key. It lives in GitHub secrets, never in the code.
+    val uploadKey = System.getenv("UPLOAD_KEYSTORE")
+    if (uploadKey != null) signingConfigs.create("upload") {
+        storeFile = file(uploadKey)
+        storePassword = System.getenv("UPLOAD_PASSWORD")
+        keyAlias = "upload"
+        keyPassword = System.getenv("UPLOAD_PASSWORD")
+    }
+    buildTypes {
+        getByName("release") { signingConfig = signingConfigs.findByName("upload") }
+    }
     namespace = "app.breezy.test"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "app.breezy.test"
         minSdk = 26
-        // 34 for this sideloaded test: newer targets change how apps control DND
-        targetSdk = 34
+        targetSdk = 36
         ndk { abiFilters += "arm64-v8a" }
-        versionCode = 51
-        versionName = "0.51"
+        versionCode = 52
+        versionName = "0.52"
     }
     // Two builds of the same app. Standard has no accessibility service, so Play Protect lets it install.
     flavorDimensions += "hands"

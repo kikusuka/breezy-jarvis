@@ -63,6 +63,7 @@ object VoiceMatch {
             lastScore = saved.indices.fold(0f) { sum, i -> sum + saved[i] * now[i] }
             lastScore >= THRESHOLD
         } catch (e: Throwable) {
+            Journal.add(context, "ERROR", "Voice check failed, so I let the speaker in: ${e.javaClass.simpleName}")
             true // never lock the owner out because of a fault
         }
     }

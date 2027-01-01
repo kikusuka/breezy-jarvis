@@ -28,6 +28,7 @@ object Finder {
         val app = context.applicationContext
         val audio = app.getSystemService(AudioManager::class.java)
         val before = audio.getStreamVolume(AudioManager.STREAM_ALARM)
+        saved(app).edit().putInt("volume", before).commit()
         try {
             audio.setStreamVolume(AudioManager.STREAM_ALARM, audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
         } catch (e: SecurityException) {
@@ -75,9 +76,21 @@ object Finder {
             buzzer?.cancel()
             light(false)
             try { audio.setStreamVolume(AudioManager.STREAM_ALARM, before, 0) } catch (e: SecurityException) {}
+            saved(app).edit().clear().apply()
             app.unregisterReceiver(unlocked)
         }
         main.postDelayed({ stop() }, 60_000)
+    }
+
+    private fun saved(context: Context) = context.getSharedPreferences("finder", Context.MODE_PRIVATE)
+
+    /** If Breezy was killed mid-ring, put the alarm volume back. */
+    fun restore(context: Context) {
+        val before = saved(context).getInt("volume", -1)
+        if (before < 0 || stopper != null) return
+        try { context.getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_ALARM, before, 0) }
+        catch (e: SecurityException) {}
+        saved(context).edit().clear().apply()
     }
 
     /** Returns whether it was ringing. */

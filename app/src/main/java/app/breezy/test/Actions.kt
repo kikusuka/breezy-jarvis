@@ -130,6 +130,9 @@ class Actions(private val context: Context, private val askPhoneAccess: () -> Un
             if (on) NotificationManager.INTERRUPTION_FILTER_PRIORITY
             else NotificationManager.INTERRUPTION_FILTER_ALL
         )
+        // Newer Android only lets an app switch off the Do Not Disturb that it switched on
+        if (!on && Build.VERSION.SDK_INT >= 35 && notifications.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL)
+            return "I've turned mine off. If it's still on, switch it off in your quick settings."
         return if (on) "Do not disturb is on." else "Do not disturb is off."
     }
 

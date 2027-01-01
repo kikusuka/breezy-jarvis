@@ -114,18 +114,23 @@ class MainActivity : Activity() {
         root = FrameLayout(this).apply {
             setBackgroundColor(Style.BG)
             addView(sky())
-            addView(home)
-            addView(settings)
-            addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+            addView(FrameLayout(this@MainActivity).apply {
+                addView(home)
+                addView(settings)
+                addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+                keepClearOfSystemBars(this)
+            })
         }
         setContentView(root)
+        Finder.restore(this)
+        warnNoLock()
         Canary.gate(this) {
             if (!getSharedPreferences("look", MODE_PRIVATE).getBoolean("welcomed", false)) welcome()
         }
 
         // With the keyboard up there isn't room for everything, so the answer gets the space
         var tallest = 0
-        root.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+        (root.getChildAt(1)).addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
             val height = bottom - top
             tallest = maxOf(tallest, height)
             typing = height < tallest * 3 / 4
@@ -585,6 +590,9 @@ class MainActivity : Activity() {
             addView(row("Calendar", calendarState!!) {
                 requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), 6)
             })
+            addView(row("Privacy policy", detail("What stays on your phone, and what doesn't")) {
+                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/kikusuka/breezy-jarvis/blob/main/PRIVACY.md")))
+            })
             addView(row("Full log", detail("Everything I heard, said and did. Stays on this phone")) { showJournal() })
             addView(row("Call rules", detail("Say: only let amma's calls through for an hour")) { askToScreenCalls() })
             addView(row("Contacts", contactState) {
@@ -615,6 +623,29 @@ class MainActivity : Activity() {
             addView(row("Credits", detail("Voice: \"Jenny\" (Dioco Jenny TTS dataset), run with Piper and sherpa-onnx. Speech recognition: NVIDIA Parakeet TDT 0.6B v2 (CC BY 4.0) and Silero VAD. Pronunciation: espeak-ng (GPL 3.0). On-phone brain: MediaPipe and Qwen2.5 (Apache 2.0). QR scanning: ZXing (Apache 2.0). Font: Comic Relief (SIL Open Font License). Full list: github.com/kikusuka/breezy-jarvis")))
         }
         return skyPage(page)
+    }
+
+    /** Newer Android draws under the status bar and keyboard: the sky may, the controls mustn't. */
+    private fun keepClearOfSystemBars(content: View) {
+        if (android.os.Build.VERSION.SDK_INT < 35) return
+        content.setOnApplyWindowInsetsListener { view, insets ->
+            val taken = insets.getInsets(android.view.WindowInsets.Type.systemBars() or
+                android.view.WindowInsets.Type.displayCutout() or android.view.WindowInsets.Type.ime())
+            val params = view.layoutParams as FrameLayout.LayoutParams
+            params.setMargins(taken.left, taken.top, taken.right, taken.bottom)
+            view.layoutParams = params
+            android.view.WindowInsets.CONSUMED
+        }
+    }
+
+    /** Without a screen lock, the locked-phone protection can't work. Said once. */
+    private fun warnNoLock() {
+        val look = getSharedPreferences("look", MODE_PRIVATE)
+        if (getSystemService(android.app.KeyguardManager::class.java).isDeviceSecure || look.getBoolean("warned_lock", false)) return
+        look.edit().putBoolean("warned_lock", true).apply()
+        AlertDialog.Builder(this).setTitle("Set a screen lock")
+            .setMessage("Without one, anyone holding your phone can use me. Add a PIN or fingerprint in your phone's settings.")
+            .setPositiveButton("Okay", null).show()
     }
 
     private fun showSettings(show: Boolean) {

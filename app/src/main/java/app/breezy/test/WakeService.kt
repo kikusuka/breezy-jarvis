@@ -53,6 +53,7 @@ class WakeService : Service() {
             } catch (e: Exception) {
                 // a calendar that can't be read is not worth stopping the wake word for
             }
+            awake?.let { if (it.isHeld) it.acquire(10 * 60_000L) }
             main.postDelayed(this, 60000)
         }
     }
@@ -69,7 +70,10 @@ class WakeService : Service() {
                 if (dark) {
                     // the processor has to stay up to hear anything
                     awake = getSystemService(PowerManager::class.java)
-                        .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "breezy:dark").apply { acquire(12 * 60 * 60_000L) }
+                        .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "breezy:dark").apply {
+                            setReferenceCounted(false)
+                            acquire(10 * 60_000L) // renewed every minute while listening
+                        }
                     resume()
                 }
             }

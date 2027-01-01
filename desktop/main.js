@@ -1,4 +1,5 @@
 const { app, BrowserWindow, ipcMain, shell, safeStorage, Menu, Tray, Notification, globalShortcut, nativeImage, net, screen, desktopCapturer, session, dialog } = require('electron')
+const { AsyncLocalStorage } = require('async_hooks')
 const { createJournal } = require('./journal')
 const fs = require('fs')
 const path = require('path')
@@ -205,13 +206,15 @@ async function chat (said) {
 }
 
 // A change to files waits here until you press yes. The AI has no way to press it.
-let waiting = null
-let lastTidy = []
+// Where a request came from travels with it, so two at once can't borrow each other's rights
+const origin = new AsyncLocalStorage()
+const who = () => origin.getStore() || 'laptop'
+const waiting = { laptop: null, phone: null } // one yes/no question each
 let asked = 0
 
 const ask = (kind, items, text, lines) => {
-  waiting = { id: ++asked, kind, items }
-  return { text, list: lines, confirm: waiting.id }
+  waiting[who()] = { id: ++asked, kind, items }
+  return { text, list: lines, confirm: asked }
 }
 
 ipcMain.handle('confirm', (_, id, yes) => logged('YOU', id, yes))
@@ -224,13 +227,13 @@ async function logged (who, id, yes) {
 }
 
 async function confirmJob (id, yes) {
-  const job = waiting
+  const job = waiting[who()]
   if (!job || job.id !== id) return { text: 'That request is no longer waiting.' }
-  waiting = null
+  waiting[who()] = null
   if (!yes) return { text: "Okay, I didn't touch anything." }
   if (job.kind === 'organise') {
-    lastTidy = tidy.move(job.items)
-    return { text: `Done, I moved ${lastTidy.length} of ${job.items.length} files. Say "undo" to put them back.` }
+    store({ lastTidy: tidy.move(job.items) })
+    return { text: `Done, I moved ${load().lastTidy.length} of ${job.items.length} files. Say "undo" to put them back.` }
   }
   if (job.kind === 'temp') {
     const { count, bytes } = await fixer.remove(job.items)
@@ -313,7 +316,7 @@ async function control ({ action, level, name, folder }) {
 }
 
 async function run (command, text) {
-  if (fromPhone && risky(command) && !load().phoneMayRisk) {
+  if (who() === 'phone' && risky(command) && !load().phoneMayRisk) {
     return { text: 'Deleting, moving files, closing apps and shutting down are off for your phone. You can allow them in Breezy on the laptop.' }
   }
   switch (command.type) {
@@ -329,9 +332,10 @@ async function run (command, text) {
       return ask('organise', moves, `I can sort ${moves.length} files in ${command.folder} into folders. Should I?`, moves.map(f => `${f.name}  →  ${f.kind}`))
     }
     case 'undo': {
+      const lastTidy = load().lastTidy || []
       if (!lastTidy.length) return { text: 'There is nothing I can undo. Deleted files are in the Recycle Bin.' }
       const back = tidy.undo(lastTidy)
-      lastTidy = []
+      store({ lastTidy: [] })
       return { text: `I put ${back.length} files back.` }
     }
     case 'trash': {
@@ -355,7 +359,7 @@ async function run (command, text) {
       const list = load().routines || []
       if (list.length >= 20) return { text: 'That\'s 20 routines already. Say "delete routines" first.' }
       store({ routines: [...list, { hour: command.hour, minute: command.minute, words: command.words }] })
-      return { text: `Okay. Every day at ${clock(command)}: ${command.words}. Keep me running.` }
+      return { text: `Okay. Every day at ${clock(command)}: ${command.words}. I only do it while I'm running and the laptop is awake.` }
     }
     case 'routines': {
       if (command.clear) { store({ routines: [] }); return { text: 'All routines are gone.' } }
@@ -401,7 +405,7 @@ async function answer (said, from = 'YOU') {
 
 async function handle (said) {
   const text = String(said).slice(0, 2000)
-  waiting = null
+  waiting[who()] = null
   const reply = await run(parse(text), text)
   const wanted = /^DO:\s*(.+)$/.exec(reply.text)
   if (!wanted) return reply
@@ -418,26 +422,25 @@ const phoneKey = () => {
 
 // Things that can lose work need their own switch, which only the laptop can flip
 const risky = c => c && ['trash', 'organise', 'undo', 'checkup'].includes(c.type) || (c?.type === 'fix' && ['temp', 'bin', 'sound', 'bluetooth'].includes(c.action)) || (c?.type === 'pc' && ['close', 'shutdown', 'restart'].includes(c.action))
-let fromPhone = false
+const phoneAsked = request => origin.run('phone', () => fromThePhone(request))
 
-async function phoneAsked (request) {
+async function fromThePhone (request) {
   if (request.kind === 'confirm') {
     if (!load().phoneMayRisk) return { text: 'Turn that on in Breezy on your laptop first.' }
     return logged('PHONE', request.confirm, request.yes === true)
   }
   const said = String(request.text || '').slice(0, 500)
   new Notification({ title: 'Breezy: your phone asked', body: said.slice(0, 120) }).show()
-  fromPhone = true
-  try {
-    const reply = await answer(said, 'PHONE')
-    window.webContents.send('notice', `From your phone: “${said}”\n${reply.text}`)
-    return { text: reply.text, list: (reply.list || reply.files || []).slice(0, 40), confirm: reply.confirm }
-  } finally { fromPhone = false }
+  const reply = await answer(said, 'PHONE')
+  window.webContents.send('notice', `From your phone: “${said}”\n${reply.text}`)
+  return { text: reply.text, list: (reply.list || reply.files || []).slice(0, 40), confirm: reply.confirm }
 }
 
 const link = createLink({
   reached: () => window.webContents.send('pair-status', 'A phone reached this laptop. Check the number…'),
   saved: phoneKey,
+  loadSeen: () => load().seen || [],
+  keepSeen: seen => store({ seen }),
   handle: phoneAsked,
   approve: async (name, code) => {
     summon()
@@ -619,6 +622,7 @@ app.whenReady().then(() => {
   tray.on('click', summon)
   useShortcut(prefs().shortcut)
   if (phoneKey()) listenForPhone()
+  require('fs').rmSync(readable(), { force: true }) // a copy left by a crash
   setInterval(runRoutines, 20000)
   const look = station(app.getPath('home'))
   setInterval(async () => window.webContents.send('weather', await look()), 15000)

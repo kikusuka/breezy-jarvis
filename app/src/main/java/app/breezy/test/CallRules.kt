@@ -119,7 +119,7 @@ object CallRules {
         val now = System.currentTimeMillis()
         if (now > prefs.getLong("until", 0)) return false
         val last = "try:" + key(number)
-        val before = if (key(number).isEmpty() || !prefs.contains(last)) null else prefs.getLong(last, 0)
+        val before = if (!prefs.contains(last)) null else prefs.getLong(last, 0)
         if (rings(number, prefs.getStringSet("allowed", emptySet())!!, before, now)) return false
         prefs.edit().putLong(last, now).apply()
         return true
